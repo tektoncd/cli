@@ -25,7 +25,7 @@ require (
 	github.com/letsencrypt/boulder v0.20261117.0
 	github.com/mitchellh/go-homedir v1.1.0
 	github.com/pkg/errors v0.9.1
-	github.com/sigstore/sigstore v1.11.3
+	github.com/sigstore/sigstore v1.11.4
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.10
 	github.com/spf13/viper v1.21.0
@@ -59,6 +59,7 @@ replace github.com/alibabacloud-go/cr-20160607 => github.com/vdemeester/cr-20160
 require (
 	cel.dev/cel-go v0.32.0 // indirect
 	cel.dev/expr v0.25.3 // indirect
+	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/Azure/go-ansiterm v0.0.0-20250102033503-faa5f7b0171c // indirect
 	github.com/allegro/bigcache/v3 v3.2.0 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
