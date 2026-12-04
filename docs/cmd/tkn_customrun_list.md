@@ -39,9 +39,9 @@ List CustomRuns as a YAML array:
       --label string                  A selector (label query) to filter on, supports '=', '==', and '!='
       --limit int                     Limits the number of CustomRuns. If the limit value is 0 returns all
       --no-headers                    do not print column headers with output (default print column headers with output)
-  -o, --output string                 Output format. One of: (json, yaml, name, go-template, go-template-file, template, templatefile, jsonpath, jsonpath-as-json, jsonpath-file).
+  -o, --output string                 Output format. One of: (json, yaml, ndjson, name, go-template, go-template-file, template, templatefile, jsonpath, jsonpath-as-json, jsonpath-file).
       --reverse                       list CustomRuns in reverse order
-      --show-managed-fields           If true, keep the managedFields when printing objects in JSON or YAML format.
+      --show-managed-fields           If true, keep the managedFields when printing objects in JSON, YAML, or NDJSON format.
       --template string               Template string or path to template file to use when -o=go-template, -o=go-template-file. The template format is golang templates [http://golang.org/pkg/text/template/#pkg-overview].
 ```
 

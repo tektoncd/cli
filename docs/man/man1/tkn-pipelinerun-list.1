@@ -29,7 +29,7 @@ Lists PipelineRuns in a namespace
 
 .PP
 \fB\-\-fields\fP=[]
-    Select specific fields to reduce payload size (e.g. metadata.name,status.conditions[0].reason); optimizes token usage for AI agents; only used with \-\-output json or \-\-output ndjson
+    Select specific fields to reduce payload size (e.g. metadata.name,status.conditions.0.reason); optimizes token usage for AI agents; only used with \-\-output json or \-\-output ndjson
 
 .PP
 \fB\-h\fP, \fB\-\-help\fP[=false]
@@ -49,7 +49,7 @@ Lists PipelineRuns in a namespace
 
 .PP
 \fB\-o\fP, \fB\-\-output\fP=""
-    Output format. One of: (json, yaml, name, go\-template, go\-template\-file, template, templatefile, jsonpath, jsonpath\-as\-json, jsonpath\-file).
+    Output format. One of: (json, yaml, ndjson, name, go\-template, go\-template\-file, template, templatefile, jsonpath, jsonpath\-as\-json, jsonpath\-file).
 
 .PP
 \fB\-\-reverse\fP[=false]
@@ -57,7 +57,7 @@ Lists PipelineRuns in a namespace
 
 .PP
 \fB\-\-show\-managed\-fields\fP[=false]
-    If true, keep the managedFields when printing objects in JSON or YAML format.
+    If true, keep the managedFields when printing objects in JSON, YAML, or NDJSON format.
 
 .PP
 \fB\-\-template\fP=""
@@ -139,7 +139,7 @@ List PipelineRuns with specific fields only (reduces output size for AI agents):
 .RS
 
 .nf
-tkn pipelinerun list \-\-fields metadata.name,status.conditions[0].reason \-o json
+tkn pipelinerun list \-\-fields metadata.name,status.conditions.0.reason \-o json
 
 .fi
 .RE

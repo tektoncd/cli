@@ -336,31 +336,130 @@ func TestPrintNDJSON_arrayIndexing(t *testing.T) {
 	}
 
 	// Check status.conditions[0].reason
-	// When we select conditions[0].reason, the result should be nested as:
-	// status -> conditions[0] -> reason
+	// When we select conditions[0].reason, the result should rebuild conditions
+	// as a real array: status -> conditions -> [0] -> reason
 	status, ok := m["status"].(map[string]any)
 	if !ok {
 		t.Fatal("expected status key")
 	}
 
-	// The field picker creates: status.conditions[0].reason
-	// This means: status -> conditions[0] (the array element) -> reason
-	// Since we're picking a field from an array element, we get the element directly
-	conditionsArr, ok := status["conditions[0]"]
-	if ok {
-		// If it's stored as "conditions[0]" key
-		condObj, ok := conditionsArr.(map[string]any)
+	conditions, ok := status["conditions"].([]any)
+	if !ok {
+		t.Fatalf("expected status.conditions to be an array, got %T (%v)", status["conditions"], status)
+	}
+	if len(conditions) != 1 {
+		t.Fatalf("expected status.conditions to have 1 element, got %d", len(conditions))
+	}
+	condObj, ok := conditions[0].(map[string]any)
+	if !ok {
+		t.Fatalf("expected conditions[0] to be a map, got %T", conditions[0])
+	}
+	if reason, ok := condObj["reason"].(string); !ok || reason != "Succeeded" {
+		t.Errorf("expected conditions[0].reason='Succeeded', got %v", condObj["reason"])
+	}
+}
+
+// TestPrintNDJSON_bareNumericIndexing exercises the bracket-free array index
+// syntax ("status.conditions.0.reason"). Unlike "status.conditions[0].reason",
+// this form uses no shell-special characters and therefore needs no quoting.
+func TestPrintNDJSON_bareNumericIndexing(t *testing.T) {
+	prList := &v1.PipelineRunList{
+		Items: []v1.PipelineRun{
+			{
+				ObjectMeta: metav1.ObjectMeta{Name: "pr-with-conditions"},
+				Status: v1.PipelineRunStatus{
+					Status: duckv1.Status{
+						Conditions: duckv1.Conditions{
+							{Reason: "Succeeded", Type: "Ready"},
+							{Reason: "Running", Type: "InProgress"},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	var buf bytes.Buffer
+	if err := formatted.PrintNDJSON(&buf, prList, []string{"status.conditions.0.reason"}, false); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	lines := splitLines(buf.String())
+	if len(lines) != 1 {
+		t.Fatalf("expected 1 line, got %d", len(lines))
+	}
+
+	var m map[string]any
+	if err := json.Unmarshal([]byte(lines[0]), &m); err != nil {
+		t.Fatalf("line is not valid JSON: %v", err)
+	}
+
+	status, ok := m["status"].(map[string]any)
+	if !ok {
+		t.Fatal("expected status key")
+	}
+	conditions, ok := status["conditions"].([]any)
+	if !ok {
+		t.Fatalf("expected status.conditions to be an array, got %T (%v)", status["conditions"], status)
+	}
+	if len(conditions) != 1 {
+		t.Fatalf("expected status.conditions to have 1 element, got %d", len(conditions))
+	}
+	condObj, ok := conditions[0].(map[string]any)
+	if !ok {
+		t.Fatalf("expected conditions[0] to be a map, got %T", conditions[0])
+	}
+	if reason, ok := condObj["reason"].(string); !ok || reason != "Succeeded" {
+		t.Errorf("expected conditions.0.reason='Succeeded', got %v", condObj["reason"])
+	}
+}
+
+// TestPrintNDJSON_bareArrayIndexNoSuffix covers selecting a whole array
+// element with no trailing field, in both bracket ("conditions[0]") and
+// bracket-free ("conditions.0") forms — this is the case that previously
+// also fell into the literal-key bug when there was no field after the index.
+func TestPrintNDJSON_bareArrayIndexNoSuffix(t *testing.T) {
+	prList := &v1.PipelineRunList{
+		Items: []v1.PipelineRun{
+			{
+				ObjectMeta: metav1.ObjectMeta{Name: "pr-with-conditions"},
+				Status: v1.PipelineRunStatus{
+					Status: duckv1.Status{
+						Conditions: duckv1.Conditions{
+							{Reason: "Succeeded", Type: "Ready"},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	for _, field := range []string{"status.conditions[0]", "status.conditions.0"} {
+		var buf bytes.Buffer
+		if err := formatted.PrintNDJSON(&buf, prList, []string{field}, false); err != nil {
+			t.Fatalf("field %q: unexpected error: %v", field, err)
+		}
+
+		var m map[string]any
+		if err := json.Unmarshal(buf.Bytes(), &m); err != nil {
+			t.Fatalf("field %q: line is not valid JSON: %v", field, err)
+		}
+
+		status, ok := m["status"].(map[string]any)
 		if !ok {
-			t.Fatalf("expected conditions[0] to be a map, got %T", conditionsArr)
+			t.Fatalf("field %q: expected status key", field)
 		}
-		reason, ok := condObj["reason"].(string)
-		if !ok || reason != "Succeeded" {
-			t.Errorf("expected conditions[0].reason='Succeeded', got %v", condObj["reason"])
+		conditions, ok := status["conditions"].([]any)
+		if !ok {
+			t.Fatalf("field %q: expected status.conditions to be an array, got %T (%v)", field, status["conditions"], status)
 		}
-	} else {
-		// Alternative: conditions might be set as a map directly
-		t.Logf("status keys: %v", status)
-		t.Fatal("expected status.conditions[0] key but array indexing may not be working correctly")
+		if len(conditions) != 1 {
+			t.Fatalf("field %q: expected status.conditions to have 1 element, got %d", field, len(conditions))
+		}
+		condObj, ok := conditions[0].(map[string]any)
+		if !ok || condObj["reason"] != "Succeeded" {
+			t.Errorf("field %q: expected conditions[0].reason='Succeeded', got %v", field, conditions[0])
+		}
 	}
 }
 

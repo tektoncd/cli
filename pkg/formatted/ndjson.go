@@ -142,7 +142,8 @@ func ValidateFields(fields []string) error {
 }
 
 // validateFieldSyntax checks if a field path has valid syntax.
-// Valid: "metadata.name", "status.conditions[0].reason", "spec.params[1].value"
+// Valid: "metadata.name", "status.conditions[0].reason", "spec.params[1].value",
+// and the shell-quoting-free equivalent "status.conditions.0.reason".
 // Invalid: "metadata..name", "status.[0]", "field[abc]", "status.conditions[0]suffix", "status.conditions]"
 func validateFieldSyntax(field string) error {
 	if field == "" {
@@ -253,87 +254,158 @@ func pickFields(src map[string]any, fields []string) map[string]any {
 	return dst
 }
 
-// getNestedField retrieves a value from a nested map using a dot-separated path.
-// Supports array indexing with bracket notation: "status.conditions[0].reason"
+// parseSegment splits a single dot-path segment into an optional field name
+// and an optional array index. Array indices can be written two ways: a bare
+// numeric segment (e.g. "0", from "status.conditions.0.reason") has no field
+// name and indexes directly into the current value; bracket notation (e.g.
+// "conditions[0]", from "status.conditions[0].reason") carries both. A plain
+// segment (e.g. "metadata") has only a field name. The bare-numeric form
+// needs no special characters, so unlike bracket notation it never requires
+// shell quoting.
+func parseSegment(seg string) (fieldName string, index int, hasIndex bool) {
+	if n, err := strconv.Atoi(seg); err == nil {
+		return "", n, true
+	}
+	if idx := strings.IndexByte(seg, '['); idx != -1 {
+		fieldName = seg[:idx]
+		indexStr := strings.TrimSuffix(seg[idx+1:], "]")
+		if n, err := strconv.Atoi(indexStr); err == nil {
+			return fieldName, n, true
+		}
+	}
+	return seg, -1, false
+}
+
+// sliceElem returns the element at index from a slice value of unknown
+// concrete element type, as produced by unstructured conversion.
+func sliceElem(v any, index int) (any, bool) {
+	switch s := v.(type) {
+	case []any:
+		if index < 0 || index >= len(s) {
+			return nil, false
+		}
+		return s[index], true
+	case []map[string]any:
+		if index < 0 || index >= len(s) {
+			return nil, false
+		}
+		return s[index], true
+	default:
+		return nil, false
+	}
+}
+
+// getNestedField retrieves a value from a nested map using a dot-separated
+// path. Array indices may be written as "status.conditions[0].reason" or
+// "status.conditions.0.reason" (see parseSegment).
 // Returns a fieldResult with found=false if any segment of the path does not exist.
 func getNestedField(src map[string]any, path string) fieldResult {
-	parts := strings.SplitN(path, ".", 2)
-	currentPart := parts[0]
-
-	// Check for array indexing syntax: fieldName[index]
-	var val any
-	var ok bool
-
-	if idx := strings.Index(currentPart, "["); idx != -1 {
-		// Parse array syntax: "conditions[0]"
-		fieldName := currentPart[:idx]
-		indexStr := strings.TrimSuffix(currentPart[idx+1:], "]")
-
-		index, err := strconv.Atoi(indexStr)
-		if err != nil {
+	var current any = src
+	for _, seg := range strings.Split(path, ".") {
+		if current == nil {
 			return fieldResult{found: false}
 		}
 
-		val, ok = src[fieldName]
+		fieldName, index, hasIndex := parseSegment(seg)
+
+		if fieldName == "" {
+			// Bare numeric segment: index directly into the current slice.
+			val, ok := sliceElem(current, index)
+			if !ok {
+				return fieldResult{found: false}
+			}
+			current = val
+			continue
+		}
+
+		m, ok := current.(map[string]any)
 		if !ok {
 			return fieldResult{found: false}
 		}
-
-		// Handle slice access
-		switch v := val.(type) {
-		case []any:
-			if index < 0 || index >= len(v) {
-				return fieldResult{found: false}
-			}
-			val = v[index]
-		case []map[string]any:
-			if index < 0 || index >= len(v) {
-				return fieldResult{found: false}
-			}
-			val = v[index]
-		default:
-			return fieldResult{found: false}
-		}
-	} else {
-		// Regular map access
-		val, ok = src[currentPart]
+		val, ok := m[fieldName]
 		if !ok {
 			return fieldResult{found: false}
 		}
-	}
+		current = val
 
-	// If this is the last part, return the value
-	if len(parts) == 1 {
-		return fieldResult{found: true, value: val}
+		if hasIndex {
+			val, ok := sliceElem(current, index)
+			if !ok {
+				return fieldResult{found: false}
+			}
+			current = val
+		}
 	}
-
-	// val is nil — path exists up to here but cannot descend further
-	if val == nil {
-		return fieldResult{found: false}
-	}
-
-	// Continue traversing nested maps
-	child, ok := val.(map[string]any)
-	if !ok {
-		return fieldResult{found: false}
-	}
-	return getNestedField(child, parts[1])
+	return fieldResult{found: true, value: current}
 }
 
 // setNestedField sets a value in dst at the given dot-separated path,
-// creating intermediate maps as needed and merging with existing maps.
-// It always writes the value (even nil) so that null fields are preserved.
+// creating intermediate maps and slices as needed and merging with existing
+// ones. It always writes the value (even nil) so that null fields are
+// preserved. Array indices, whether written as "conditions[0]" or as a bare
+// numeric segment "conditions.0", rebuild a real slice at that key instead
+// of using the segment literally as a map key, padding skipped indices with
+// nil.
 func setNestedField(dst map[string]any, res fieldResult, path string) {
-	parts := strings.SplitN(path, ".", 2)
-	if len(parts) == 1 {
-		dst[parts[0]] = res.value
+	setSegments(dst, res, strings.Split(path, "."))
+}
+
+func setSegments(dst map[string]any, res fieldResult, segments []string) {
+	fieldName, index, hasIndex := parseSegment(segments[0])
+	rest := segments[1:]
+
+	if fieldName == "" {
+		// A bare numeric segment can't be the first segment under a map;
+		// there's no field for it to index into.
 		return
 	}
-	// Ensure the intermediate map exists.
-	child, ok := dst[parts[0]].(map[string]any)
+
+	if hasIndex {
+		setArraySegment(dst, res, fieldName, index, rest)
+		return
+	}
+
+	// A bare numeric next segment means fieldName holds an array.
+	if len(rest) > 0 {
+		if nextName, nextIndex, nextHasIndex := parseSegment(rest[0]); nextHasIndex && nextName == "" {
+			setArraySegment(dst, res, fieldName, nextIndex, rest[1:])
+			return
+		}
+	}
+
+	if len(rest) == 0 {
+		dst[fieldName] = res.value
+		return
+	}
+	child, ok := dst[fieldName].(map[string]any)
 	if !ok {
 		child = map[string]any{}
-		dst[parts[0]] = child
+		dst[fieldName] = child
 	}
-	setNestedField(child, res, parts[1])
+	setSegments(child, res, rest)
+}
+
+// setArraySegment writes res into dst[fieldName][index] (recursing into the
+// remaining segments for the element at index), rebuilding dst[fieldName] as
+// a slice and padding skipped indices with nil.
+func setArraySegment(dst map[string]any, res fieldResult, fieldName string, index int, rest []string) {
+	arr, ok := dst[fieldName].([]any)
+	if !ok {
+		arr = []any{}
+	}
+	for len(arr) <= index {
+		arr = append(arr, nil)
+	}
+
+	if len(rest) == 0 {
+		arr[index] = res.value
+	} else {
+		child, ok := arr[index].(map[string]any)
+		if !ok {
+			child = map[string]any{}
+		}
+		setSegments(child, res, rest)
+		arr[index] = child
+	}
+	dst[fieldName] = arr
 }

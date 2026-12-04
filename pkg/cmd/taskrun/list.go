@@ -82,7 +82,7 @@ List TaskRuns with specific fields only (token-efficient for AI agents):
 
 List TaskRuns as NDJSON with selected fields:
 
-    tkn taskrun list --fields metadata.name,status.conditions[0].reason -o ndjson
+    tkn taskrun list --fields metadata.name,status.conditions.0.reason -o ndjson
 `
 
 	c := &cobra.Command{
@@ -167,12 +167,14 @@ List TaskRuns as NDJSON with selected fields:
 	}
 
 	f.AddFlags(c)
+	c.Flags().Lookup("output").Usage = "Output format. One of: (json, yaml, ndjson, name, go-template, go-template-file, template, templatefile, jsonpath, jsonpath-as-json, jsonpath-file)."
+	c.Flags().Lookup("show-managed-fields").Usage = "If true, keep the managedFields when printing objects in JSON, YAML, or NDJSON format."
 	c.Flags().IntVarP(&opts.Limit, "limit", "", 0, "Limits the number of TaskRuns. If the limit value is 0 returns all")
 	c.Flags().StringVarP(&opts.LabelSelector, "label", "", opts.LabelSelector, "A selector (label query) to filter on, supports '=', '==', and '!='")
 	c.Flags().BoolVarP(&opts.Reverse, "reverse", "", opts.Reverse, "list TaskRuns in reverse order")
 	c.Flags().BoolVarP(&opts.AllNamespaces, "all-namespaces", "A", opts.AllNamespaces, "list TaskRuns from all namespaces")
 	c.Flags().BoolVarP(&opts.NoHeaders, "no-headers", "", opts.NoHeaders, "do not print column headers with output (default print column headers with output)")
-	c.Flags().StringSliceVar(&opts.Fields, "fields", opts.Fields, "Select specific fields to reduce payload size (e.g. metadata.name,status.conditions[0].reason); optimizes token usage for AI agents; only used with --output json or --output ndjson")
+	c.Flags().StringSliceVar(&opts.Fields, "fields", opts.Fields, "Select specific fields to reduce payload size (e.g. metadata.name,status.conditions.0.reason); optimizes token usage for AI agents; only used with --output json or --output ndjson")
 	return c
 }
 

@@ -34,7 +34,7 @@ List PipelineRuns as a YAML array:
 
 List PipelineRuns with specific fields only (reduces output size for AI agents):
 
-    tkn pipelinerun list --fields metadata.name,status.conditions[0].reason -o json
+    tkn pipelinerun list --fields metadata.name,status.conditions.0.reason -o json
 
 List PipelineRuns as NDJSON (newline-delimited JSON, one object per line):
 
@@ -50,14 +50,14 @@ List specific fields as NDJSON (optimized for token-efficient AI agent consumpti
 ```
   -A, --all-namespaces                list PipelineRuns from all namespaces
       --allow-missing-template-keys   If true, ignore any errors in templates when a field or map key is missing in the template. Only applies to golang and jsonpath output formats. (default true)
-      --fields strings                Select specific fields to reduce payload size (e.g. metadata.name,status.conditions[0].reason); optimizes token usage for AI agents; only used with --output json or --output ndjson
+      --fields strings                Select specific fields to reduce payload size (e.g. metadata.name,status.conditions.0.reason); optimizes token usage for AI agents; only used with --output json or --output ndjson
   -h, --help                          help for list
       --label string                  A selector (label query) to filter on, supports '=', '==', and '!='
       --limit int                     Limits the number of PipelineRuns. If the limit value is 0 returns all
       --no-headers                    do not print column headers with output (default print column headers with output)
-  -o, --output string                 Output format. One of: (json, yaml, name, go-template, go-template-file, template, templatefile, jsonpath, jsonpath-as-json, jsonpath-file).
+  -o, --output string                 Output format. One of: (json, yaml, ndjson, name, go-template, go-template-file, template, templatefile, jsonpath, jsonpath-as-json, jsonpath-file).
       --reverse                       list PipelineRuns in reverse order
-      --show-managed-fields           If true, keep the managedFields when printing objects in JSON or YAML format.
+      --show-managed-fields           If true, keep the managedFields when printing objects in JSON, YAML, or NDJSON format.
       --template string               Template string or path to template file to use when -o=go-template, -o=go-template-file. The template format is golang templates [http://golang.org/pkg/text/template/#pkg-overview].
 ```
 
