@@ -103,7 +103,7 @@ func (lr *LogReader) ReadContext(ctx context.Context) (<-chan Log, <-chan error,
 		Timestamps: lr.timestamps,
 	}
 
-	stream, err := pod.Stream(opts)
+	stream, err := pod.Stream(ctx, opts)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error getting logs for pod %s(%s) : %s", pod.Name, lr.containerName, err)
 	}

@@ -21,6 +21,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/tektoncd/cli/pkg/cli"
+	"github.com/tektoncd/cli/pkg/exitcode"
 	"github.com/tektoncd/cli/pkg/formatted"
 	"github.com/tektoncd/cli/pkg/log"
 	"github.com/tektoncd/cli/pkg/options"
@@ -101,7 +102,10 @@ func Run(opts *options.LogOptions) error {
 	}
 
 	if opts.Output == "json" && opts.TaskrunName == "" && !opts.Last {
-		return fmt.Errorf("JSON output requires a TaskRun name or --last")
+		return exitcode.New(
+			exitcode.InvalidInput,
+			"JSON output requires a TaskRun name or --last",
+		)
 	}
 
 	if opts.TaskrunName == "" {

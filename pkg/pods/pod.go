@@ -43,8 +43,8 @@ func NewStream(pods typedv1.PodInterface, name string, opts *corev1.PodLogOption
 }
 
 // Stream Creates a stream object which allows reading the logs
-func (s *Stream) Stream() (io.ReadCloser, error) {
-	return s.pods.GetLogs(s.name, s.opts).Stream(context.Background())
+func (s *Stream) Stream(ctx context.Context) (io.ReadCloser, error) {
+	return s.pods.GetLogs(s.name, s.opts).Stream(ctx)
 }
 
 type Pod struct {
@@ -215,11 +215,11 @@ func (p *Pod) Container(c string) *Container {
 
 // Stream returns the stream object for given container and mode
 // in order to fetch the logs
-func (p *Pod) Stream(opt *corev1.PodLogOptions) (io.ReadCloser, error) {
+func (p *Pod) Stream(ctx context.Context, opt *corev1.PodLogOptions) (io.ReadCloser, error) {
 	pods := p.Kc.CoreV1().Pods(p.Ns)
 	if pods == nil {
 		return nil, fmt.Errorf("error getting pods")
 	}
 
-	return p.Streamer(pods, p.Name, opt).Stream()
+	return p.Streamer(pods, p.Name, opt).Stream(ctx)
 }
