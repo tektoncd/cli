@@ -19,8 +19,27 @@ import (
 type decodedElementHandler func(gvr *schema.GroupVersionKind, element runtime.Object, raw []byte) error
 
 func decodeObjects(contents string, handler decodedElementHandler) error {
+	return decodeObjectsWithOptions(contents, decodeOptions{}, handler)
+}
+
+// decodeOptions changes how decodeObjectsWithOptions treats the input.
+type decodeOptions struct {
+	// strict rejects unknown and duplicate fields instead of dropping them.
+	strict bool
+	// keepGoing collects the errors of objects that fail to decode and moves
+	// on to the next document instead of stopping at the first one.
+	keepGoing bool
+}
+
+func decodeObjectsWithOptions(contents string, opts decodeOptions, handler decodedElementHandler) error {
 	yamlDecoder := yaml.NewYAMLOrJSONDecoder(strings.NewReader(contents), 4096)
-	tektonDecoder := serializer.NewCodecFactory(scheme.Scheme).UniversalDeserializer()
+	var mutators []serializer.CodecFactoryOptionsMutator
+	if opts.strict {
+		mutators = append(mutators, serializer.EnableStrict)
+	}
+	tektonDecoder := serializer.NewCodecFactory(scheme.Scheme, mutators...).UniversalDeserializer()
+
+	var errs []error
 
 	// Scratch object to decode raw manifest into.
 	spec := runtime.RawExtension{}
@@ -42,18 +61,23 @@ func decodeObjects(contents string, handler decodedElementHandler) error {
 		specInJSON := string(spec.Raw)
 		obj, gvr, err := tektonDecoder.Decode(spec.Raw, nil, nil)
 		if err != nil {
-			return fmt.Errorf("failed to parse string as a Tekton object (document %d): %w: %q", doc, sanitizeDecodeError(err), truncate(specInJSON))
+			err = fmt.Errorf("failed to parse string as a Tekton object (document %d): %w: %q", doc, sanitizeDecodeError(err), truncate(specInJSON))
+		} else if gvr == nil {
+			err = fmt.Errorf("failed to parse raw tekton object with no kind or apiVersion (document %d): %s", doc, truncate(specInJSON))
 		}
-
-		if gvr == nil {
-			return fmt.Errorf("failed to parse raw tekton object with no kind or apiVersion (document %d): %s", doc, truncate(specInJSON))
+		if err != nil {
+			if !opts.keepGoing {
+				return err
+			}
+			errs = append(errs, err)
+			continue
 		}
 
 		if err = handler(gvr, obj, spec.Raw); err != nil {
 			return err
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // sanitizeDecodeError replaces decoder errors that embed the whole manifest, like the

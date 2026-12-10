@@ -26,12 +26,13 @@ import (
 // ValidateTektonObjects decodes every Tekton object in contents, applies the
 // defaults and runs the same validation the Tekton webhook runs on create, so
 // a bundle can be checked before it is pushed. All problems are returned
-// together instead of stopping at the first one.
+// together instead of stopping at the first one. Decoding is strict, like the
+// webhook, so unknown fields are reported instead of silently dropped.
 func ValidateTektonObjects(ctx context.Context, contents []string) error {
 	ctx = apis.WithinCreate(ctx)
 	var errs []error
 	for _, content := range contents {
-		if err := decodeObjects(content, func(gvk *schema.GroupVersionKind, obj runtime.Object, _ []byte) error {
+		if err := decodeObjectsWithOptions(content, decodeOptions{strict: true, keepGoing: true}, func(gvk *schema.GroupVersionKind, obj runtime.Object, _ []byte) error {
 			name, err := getObjectName(obj)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", gvk.Kind, err))

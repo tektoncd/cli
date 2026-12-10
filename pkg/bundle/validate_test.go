@@ -89,6 +89,16 @@ func TestValidateTektonObjects(t *testing.T) {
 			wantErrs: []string{"Task nosteps is invalid"},
 		},
 		{
+			name:     "decode error does not hide later objects",
+			contents: []string{"apiVersion: tekton.dev/v1\nkind: Task\nmetadata:\n  name: badspec\nspec: []\n---\n" + taskWithoutSteps},
+			wantErrs: []string{"(document 1)", "Task nosteps is invalid"},
+		},
+		{
+			name:     "unknown field is rejected",
+			contents: []string{strings.Replace(validTask, "script:", "scripts:", 1)},
+			wantErrs: []string{"unknown field", "scripts"},
+		},
+		{
 			name:     "object without a name",
 			contents: []string{taskWithoutName},
 			wantErrs: []string{"Task: kubernetes resources should have a name"},
@@ -125,6 +135,20 @@ func TestDecodeErrorNamesDocument(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "(document 2)") {
 		t.Errorf("expected the error to name document 2, got %v", err)
+	}
+}
+
+func TestDecodeObjectsStopsAtFirstError(t *testing.T) {
+	calls := 0
+	err := decodeObjects("apiVersion: tekton.dev/v1\nkind: Task\nmetadata:\n  name: badspec\nspec: []\n---\n"+validTask, func(*schema.GroupVersionKind, runtime.Object, []byte) error {
+		calls++
+		return nil
+	})
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	if calls != 0 {
+		t.Errorf("handler called %d times after a decode error", calls)
 	}
 }
 
