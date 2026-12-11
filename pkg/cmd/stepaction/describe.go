@@ -22,6 +22,7 @@ import (
 	"text/tabwriter"
 	"text/template"
 
+	"github.com/AlecAivazis/survey/v2"
 	"github.com/spf13/cobra"
 	"github.com/tektoncd/cli/pkg/actions"
 	"github.com/tektoncd/cli/pkg/cli"
@@ -99,7 +100,16 @@ const (
 )
 
 func describeCommand(p cli.Params) *cobra.Command {
-	opts := &options.DescribeOptions{Params: p}
+	// The selection prompt goes to stderr, so that it doesn't end up in the
+	// -o json|yaml output on stdout.
+	return describeCommandWithOptions(&options.DescribeOptions{
+		Params:  p,
+		AskOpts: survey.WithStdio(os.Stdin, os.Stderr, os.Stderr),
+	})
+}
+
+func describeCommandWithOptions(opts *options.DescribeOptions) *cobra.Command {
+	p := opts.Params
 	f := cliopts.NewPrintFlags("describe")
 	eg := `Describe a StepAction of name 'foo' in namespace 'bar':
 

@@ -15,17 +15,23 @@
 package stepaction
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/AlecAivazis/survey/v2/terminal"
+	goexpect "github.com/Netflix/go-expect"
 	"github.com/jonboulle/clockwork"
 	"github.com/spf13/cobra"
 	"github.com/tektoncd/cli/pkg/exitcode"
+	"github.com/tektoncd/cli/pkg/options"
 	"github.com/tektoncd/cli/pkg/test"
 	cb "github.com/tektoncd/cli/pkg/test/builder"
 	testDynamic "github.com/tektoncd/cli/pkg/test/dynamic"
+	"github.com/tektoncd/cli/test/prompt"
 	v1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	"github.com/tektoncd/pipeline/pkg/apis/pipeline/v1beta1"
 	pipelinetest "github.com/tektoncd/pipeline/test"
@@ -99,7 +105,7 @@ func newDynamicClient(t *testing.T, sas []*v1beta1.StepAction) dynamic.Interface
 	return dc
 }
 
-func newCommand(t *testing.T, now time.Time, dc dynamic.Interface) *cobra.Command {
+func newParams(t *testing.T, now time.Time, dc dynamic.Interface) *test.Params {
 	t.Helper()
 	clock := clockwork.NewFakeClockAt(now)
 	clock.Advance(time.Hour)
@@ -109,8 +115,12 @@ func newCommand(t *testing.T, now time.Time, dc dynamic.Interface) *cobra.Comman
 	}
 	cs, _ := test.SeedTestData(t, pipelinetest.Data{Namespaces: ns})
 	cs.Pipeline.Resources = cb.APIResourceList(versionv1beta1, []string{"stepaction"})
-	p := &test.Params{Tekton: cs.Pipeline, Clock: clock, Kube: cs.Kube, Dynamic: dc}
-	return Command(p)
+	return &test.Params{Tekton: cs.Pipeline, Clock: clock, Kube: cs.Kube, Dynamic: dc}
+}
+
+func newCommand(t *testing.T, now time.Time, dc dynamic.Interface) *cobra.Command {
+	t.Helper()
+	return Command(newParams(t, now, dc))
 }
 
 func TestStepActionList(t *testing.T) {
@@ -241,6 +251,47 @@ func TestStepActionDescribe(t *testing.T) {
 			t.Errorf("describe output is missing %q:\n%s", want, out)
 		}
 	}
+}
+
+func TestStepActionDescribeSelectJSON(t *testing.T) {
+	now := time.Now()
+	dc := newDynamicClient(t, testStepActions(now))
+
+	pt := prompt.Prompt{
+		Procedure: func(c *goexpect.Console) error {
+			if _, err := c.ExpectString("Select stepaction:"); err != nil {
+				return err
+			}
+			if _, err := c.SendLine("kaniko"); err != nil {
+				return err
+			}
+			_, err := c.ExpectEOF()
+			return err
+		},
+	}
+	pt.RunTest(t, pt.Procedure, func(stdio terminal.Stdio) error {
+		p := newParams(t, now, dc)
+		p.SetNamespace("foo")
+		c := describeCommandWithOptions(&options.DescribeOptions{Params: p, AskOpts: prompt.WithStdio(stdio)})
+		stdout, stderr := new(bytes.Buffer), new(bytes.Buffer)
+		c.SetOut(stdout)
+		c.SetErr(stderr)
+		c.SetArgs([]string{"-o", "json"})
+		if err := c.Execute(); err != nil {
+			return err
+		}
+
+		// Only the object may be on stdout, the prompt went to the terminal.
+		var got map[string]any
+		if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+			t.Errorf("stdout is not JSON: %v\n%s", err, stdout.String())
+			return nil
+		}
+		if name := got["metadata"].(map[string]any)["name"]; name != "kaniko" {
+			t.Errorf("described %v, want kaniko", name)
+		}
+		return nil
+	})
 }
 
 func TestStepActionDescribeNotFound(t *testing.T) {
