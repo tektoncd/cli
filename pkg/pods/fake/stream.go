@@ -15,6 +15,7 @@
 package fake
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -31,14 +32,14 @@ type PodStream struct {
 	opts *corev1.PodLogOptions
 }
 
-func (ps *PodStream) Stream() (io.ReadCloser, error) {
-	for _, fl := range ps.logs {
-		if fl.PodName != ps.name {
+func (s *PodStream) Stream(_ context.Context) (io.ReadCloser, error) {
+	for _, fl := range s.logs {
+		if fl.PodName != s.name {
 			continue
 		}
 
 		for _, c := range fl.Containers {
-			if c.Name == ps.opts.Container {
+			if c.Name == s.opts.Container {
 				log := strings.Join(c.Logs, "\n")
 				return io.NopCloser(strings.NewReader(log)), nil
 			}
