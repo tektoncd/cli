@@ -6,6 +6,7 @@ tkn [command]
 
 
 Available Commands:
+  artifact*             Manage artifacts for tekton (experimental)
   bundle*               Manage Tekton Bundles (experimental)
   clustertriggerbinding Manage ClusterTriggerBindings
   customrun             Manage CustomRuns
