@@ -167,17 +167,14 @@ func (r *Reader) readPodLogs(podC <-chan string, podErrC <-chan error, follow, t
 
 	wg.Add(1)
 	go func() {
-		// forward pod error to error stream
-		if podErrC != nil {
-			for podErr := range podErrC {
-				errC <- podErr
-			}
+		defer wg.Done()
+		if podErrC == nil {
+			return
 		}
-		wg.Done()
-
-		// wait for all goroutines to close before closing errC channel
-		wg.Wait()
-		close(errC)
+		// forward pod error to error stream
+		for podErr := range podErrC {
+			errC <- podErr
+		}
 	}()
 
 	wg.Add(1)
@@ -208,6 +205,14 @@ func (r *Reader) readPodLogs(podC <-chan string, podErrC <-chan error, follow, t
 			}
 			r.readStepsLogs(logC, errC, steps, p, follow, timestamps)
 		}
+	}()
+
+	// Close errC only after both goroutines above are done sending on
+	// it. Waiting from inside the first goroutine raced with the second
+	// wg.Add(1) and could close errC while it was still in use.
+	go func() {
+		wg.Wait()
+		close(errC)
 	}()
 
 	return logC, errC
