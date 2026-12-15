@@ -36,9 +36,15 @@ func Command(p cli.Params) *cobra.Command {
 		Aliases: []string{"tka", "artifacts"},
 		Short:   "Manage artifacts for tekton",
 		Long:    "Manage Tekton Artifacts",
+		// "kubernetes": "false" skips the kubeconfig/client initialization
+		// in the pre-run: the group and its subcommands are help-only
+		// stubs, so `tkn artifact` must print help on machines without a
+		// cluster (mirrors the bundle precedent). Each subcommand drops the
+		// annotation in the PR that implements it against the cluster.
 		Annotations: map[string]string{
 			"commandType":  "main",
 			"experimental": "",
+			"kubernetes":   "false",
 		},
 		PersistentPreRunE: prerun.PersistentPreRunE(p),
 	}

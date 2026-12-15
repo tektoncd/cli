@@ -35,6 +35,7 @@ func listCommand(_ cli.Params) *cobra.Command {
 		Annotations: map[string]string{
 			"commandType":  "main",
 			"experimental": "",
+			"kubernetes":   "false",
 		},
 	}
 }
