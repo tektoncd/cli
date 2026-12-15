@@ -686,8 +686,8 @@ github.com/syndtr/goleveldb v1.0.1-0.20220721030215-126854af5e6d h1:vfofYNRScrDd
 github.com/syndtr/goleveldb v1.0.1-0.20220721030215-126854af5e6d/go.mod h1:RRCYJbIwD5jmqPI9XoAFR0OcDxqUctll6zUj/+B4S48=
 github.com/tchap/go-patricia/v2 v2.3.3 h1:xfNEsODumaEcCcY3gI0hYPZ/PcpVv5ju6RMAhgwZDDc=
 github.com/tchap/go-patricia/v2 v2.3.3/go.mod h1:VZRHKAb53DLaG+nA9EaYYiaEx6YztwDlLElMsnSHD4k=
-github.com/tektoncd/pipeline v1.12.4 h1:AWeXezU2ikFz/BzNeW6oEOZ2GXOYHt6+ET73Ai4lSQw=
-github.com/tektoncd/pipeline v1.12.4/go.mod h1:n8Uw4DZ02ZMO0r2rQnctiqn/TFmu0FUTKd5QVKkFIf0=
+github.com/tektoncd/pipeline v1.12.5 h1:B+CoAlXfaypvr5JbA4W60/50NJps5h95GfBNu9O8cHE=
+github.com/tektoncd/pipeline v1.12.5/go.mod h1:kq0Zbk6dvpVqO05uOG5BD5mQITT0vBhJMwkXmbcpkGw=
 github.com/tektoncd/plumbing v0.0.0-20250430145243-3b7cd59879c1 h1:nv7BsOAZ1ifQX9Lw1hYFo1f7e62dTDyyVPJBuljgZKw=
 github.com/tektoncd/plumbing v0.0.0-20250430145243-3b7cd59879c1/go.mod h1:eDs4O8vTNkyKZ/+AEuo4nYDfpyn1AzbgIcQ1QMQaKJk=
 github.com/tektoncd/triggers v0.35.1-0.20260401091813-1aad8a1898ec h1:Aipi80gVmfbCW6AaxQLNcLY38586wxASO0EKbWqQhPA=
@@ -982,8 +982,8 @@ honnef.co/go/tools v0.0.0-20190102054323-c2f93a96b099/go.mod h1:rf3lG4BRIbNafJWh
 honnef.co/go/tools v0.0.0-20190523083050-ea95bdfd59fc/go.mod h1:rf3lG4BRIbNafJWhAfAdb/ePZxsR/4RtNHQocxwk9r4=
 k8s.io/api v0.35.12 h1:qcGqjdxR7xUqbLOsQktdaiqsJY4ZDtW2gQN9o1ocEbU=
 k8s.io/api v0.35.12/go.mod h1:DKBBGPHx+ZIP/+tr8lUDA+MbOieqwiumEDB86l38oiU=
-k8s.io/apiextensions-apiserver v0.35.9 h1:hrM6tdHDLWEeFsUhKPlWTYQKnDBLxuD1Vmz4K6M13Rc=
-k8s.io/apiextensions-apiserver v0.35.9/go.mod h1:Rwt6GFUIFCnx9Ps05vQ9rPIj74si/0pW1S4RI2El/PI=
+k8s.io/apiextensions-apiserver v0.35.11 h1:eGmx34/T2TBrx7vDAhyJdMgCCmimsuUi67C13klKjKc=
+k8s.io/apiextensions-apiserver v0.35.11/go.mod h1:nTE95+EOAAr6NWTgeTVCcBOR7/+VDWRgfLgkQqKy03U=
 k8s.io/apimachinery v0.35.12 h1:/k6t7CXSFQoYrmlZZvrUqq1ihQTA9L+gL9OemqWJxjo=
 k8s.io/apimachinery v0.35.12/go.mod h1:z9Vq5oR1X38pkhh0wV531iKSeqmOVjqgHdYMjvzq2+o=
 k8s.io/cli-runtime v0.29.15 h1:DLucYFyRTyYfRADJEIJ3270Kx6a4C9Ac+o1FkknyZyM=
