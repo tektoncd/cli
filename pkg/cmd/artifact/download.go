@@ -34,6 +34,7 @@ func downloadCommand(_ cli.Params) *cobra.Command {
 		},
 		Annotations: map[string]string{
 			"commandType": "main",
+			"kubernetes":  "false",
 		},
 	}
 }

@@ -15,13 +15,17 @@
 package artifact_test
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"gotest.tools/v3/assert"
 	"gotest.tools/v3/golden"
 
+	"github.com/tektoncd/cli/pkg/cli"
 	cmd "github.com/tektoncd/cli/pkg/cmd"
 	"github.com/tektoncd/cli/pkg/test"
+	"k8s.io/client-go/rest"
 )
 
 // TestArtifactCommand verifies the bare `tkn artifact` view: the
@@ -46,4 +50,35 @@ func TestArtifactCommandInRootHelp(t *testing.T) {
 	out, err := test.ExecuteCommand(root, "--help")
 	assert.NilError(t, err)
 	golden.Assert(t, out, "root-help.golden")
+}
+
+// failingParams wraps test.Params with a Clients() that always fails, so
+// tests can exercise commands that must not require a cluster connection.
+type failingParams struct {
+	*test.Params
+}
+
+func (p *failingParams) Clients(_ ...*rest.Config) (*cli.Clients, error) {
+	return nil, errors.New("kubernetes client initialization failed")
+}
+
+// TestArtifactCommandWithoutKubernetesClients is a regression test: the
+// artifact group and its subcommands are help-only stubs, so they must not
+// require client initialization — `tkn artifact` prints its help even on a
+// machine without a kubeconfig (the "kubernetes": "false" annotation skips
+// the pre-run's p.Clients() call, mirroring the bundle precedent).
+func TestArtifactCommandWithoutKubernetesClients(t *testing.T) {
+	p := &failingParams{Params: &test.Params{}}
+	root := cmd.Root(p)
+
+	out, err := test.ExecuteCommand(root, "artifact")
+	assert.NilError(t, err)
+	golden.Assert(t, out, "artifact-command.golden")
+
+	for _, sub := range []string{"list", "describe", "download", "tree"} {
+		out, err := test.ExecuteCommand(root, "artifact", sub)
+		assert.NilError(t, err)
+		assert.Assert(t, strings.Contains(out, "Usage:"),
+			"stub %q did not print help: %q", sub, out)
+	}
 }
