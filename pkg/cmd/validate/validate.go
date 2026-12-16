@@ -77,7 +77,7 @@ func validateFiles(ctx context.Context, in io.Reader, out io.Writer, files []str
 			continue
 		}
 		if err := bundle.ValidateTektonObjects(ctx, []string{contents}); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", displayName(path), err))
+			errs = append(errs, prefixEach(displayName(path), err))
 		}
 	}
 	if len(errs) > 0 {
@@ -107,6 +107,20 @@ func readFile(in io.Reader, path string) (string, error) {
 		return "", fmt.Errorf("failed to read %s: %w", path, err)
 	}
 	return string(b), nil
+}
+
+// prefixEach puts name in front of every diagnostic in a joined error, so each
+// one still says which file it came from.
+func prefixEach(name string, err error) error {
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	var errs []error
+	for _, e := range joined.Unwrap() {
+		errs = append(errs, fmt.Errorf("%s: %w", name, e))
+	}
+	return errors.Join(errs...)
 }
 
 func displayName(path string) string {

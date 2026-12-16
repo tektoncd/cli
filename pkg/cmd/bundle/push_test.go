@@ -19,6 +19,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/tektoncd/cli/pkg/bundle"
 	"github.com/tektoncd/cli/pkg/cli"
+	"github.com/tektoncd/cli/pkg/exitcode"
 	tkremote "github.com/tektoncd/pipeline/pkg/remote/oci"
 	"sigs.k8s.io/yaml"
 )
@@ -519,6 +520,9 @@ spec:
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("expected error containing %q, got %v", tt.wantErr, err)
+				}
+				if got := exitcode.CodeFrom(err); got != exitcode.InvalidInput {
+					t.Errorf("exit code = %d, want %d", got, exitcode.InvalidInput)
 				}
 				return
 			}

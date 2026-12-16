@@ -68,6 +68,7 @@ func TestValidate(t *testing.T) {
 	dir := t.TempDir()
 	valid := writeFile(t, dir, "valid.yaml", validTask+"---\n"+validPipeline)
 	invalid := writeFile(t, dir, "invalid.yaml", invalidTask)
+	twoInvalid := writeFile(t, dir, "two.yaml", invalidTask+"---\n"+strings.Replace(invalidTask, "nosteps", "nosteps2", 1))
 
 	tests := []struct {
 		name     string
@@ -86,6 +87,12 @@ func TestValidate(t *testing.T) {
 			name:     "invalid file",
 			args:     []string{"-f", invalid},
 			wantErrs: []string{"invalid.yaml: ", "Task nosteps is invalid"},
+			wantCode: exitcode.InvalidInput,
+		},
+		{
+			name:     "every diagnostic names its file",
+			args:     []string{"-f", twoInvalid},
+			wantErrs: []string{twoInvalid + ": Task nosteps is invalid", twoInvalid + ": Task nosteps2 is invalid"},
 			wantCode: exitcode.InvalidInput,
 		},
 		{

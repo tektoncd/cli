@@ -26,6 +26,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/tektoncd/cli/pkg/bundle"
 	"github.com/tektoncd/cli/pkg/cli"
+	"github.com/tektoncd/cli/pkg/exitcode"
 	"github.com/tektoncd/cli/pkg/params"
 )
 
@@ -163,7 +164,8 @@ func (p *pushOptions) Run(args []string) error {
 	// validate first so a build failure on one file cannot hide problems in the others
 	if p.dryRun {
 		if err := bundle.ValidateTektonObjects(context.Background(), p.bundleContents); err != nil {
-			return fmt.Errorf("tekton bundle is not valid: %w", err)
+			err = fmt.Errorf("tekton bundle is not valid: %w", err)
+			return &exitcode.Error{Code: exitcode.InvalidInput, Message: err.Error(), Err: err}
 		}
 	}
 
