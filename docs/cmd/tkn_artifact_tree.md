@@ -26,5 +26,5 @@ Show artifact dependency tree across pipeline tasks
 
 ### SEE ALSO
 
-* [tkn artifact](tkn_artifact.md)	 - Manage artifacts for tekton
+* [tkn artifact](tkn_artifact.md)	 - Manage Tekton Artifacts
 

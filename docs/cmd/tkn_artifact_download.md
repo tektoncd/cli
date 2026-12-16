@@ -26,5 +26,5 @@ Download artifact content to local path (If OCI use oci compatible tools, if inl
 
 ### SEE ALSO
 
-* [tkn artifact](tkn_artifact.md)	 - Manage artifacts for tekton
+* [tkn artifact](tkn_artifact.md)	 - Manage Tekton Artifacts
 

@@ -1,5 +1,5 @@
 *Warning*: This is an experimental command, its usage and behavior can change in the next release(s)
-Manage Tekton Artifacts
+Manage artifacts for tekton
 
 Usage:
 tkn artifact [flags]
@@ -18,7 +18,7 @@ Aliases:
 Available Commands:
   describe*   Show details of specific artifact (experimental)
   download*   Download artifact content to local path (If OCI use oci compatible tools, if inline just decode) (experimental)
-  list*       List and print a Tekton artifacts from Taskrun or Pipelinerun (experimental)
+  list*       List artifacts of a TaskRun or PipelineRun (experimental)
   tree*       Show artifact dependency tree across pipeline tasks (experimental)
 
 Flags:

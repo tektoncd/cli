@@ -1,6 +1,6 @@
 ## tkn artifact list
 
-List and print a Tekton artifacts from Taskrun or Pipelinerun
+List artifacts of a TaskRun or PipelineRun
 
 ### Usage
 
@@ -10,7 +10,7 @@ tkn artifact list
 
 ### Synopsis
 
-List and print a Tekton artifacts from Taskrun or Pipelinerun
+List artifacts of a TaskRun or PipelineRun
 
 ### Options
 
@@ -26,5 +26,5 @@ List and print a Tekton artifacts from Taskrun or Pipelinerun
 
 ### SEE ALSO
 
-* [tkn artifact](tkn_artifact.md)	 - Manage artifacts for tekton
+* [tkn artifact](tkn_artifact.md)	 - Manage Tekton Artifacts
 

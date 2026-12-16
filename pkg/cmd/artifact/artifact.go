@@ -34,8 +34,8 @@ func Command(p cli.Params) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "artifact",
 		Aliases: []string{"tka", "artifacts"},
-		Short:   "Manage artifacts for tekton",
-		Long:    "Manage Tekton Artifacts",
+		Short:   "Manage Tekton Artifacts",
+		Long:    "Manage artifacts for tekton",
 		// "kubernetes": "false" skips the kubeconfig/client initialization
 		// in the pre-run: the group and its subcommands are help-only
 		// stubs, so `tkn artifact` must print help on machines without a

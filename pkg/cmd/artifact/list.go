@@ -25,7 +25,7 @@ import (
 func listCommand(_ cli.Params) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
-		Short: "List and print a Tekton artifacts from Taskrun or Pipelinerun",
+		Short: "List artifacts of a TaskRun or PipelineRun",
 		// Stub behavior: print this command's help until the implementation
 		// lands with its own story. Being runnable also keeps the command an
 		// "Available Command" in the parent's help view.
