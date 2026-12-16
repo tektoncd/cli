@@ -1,0 +1,19 @@
+Name:          print
+Namespace:     foo
+Description:   Prints its params
+Image:         alpine
+Working Dir:   /workspace
+Script:        set
+Annotations:
+ tekton.dev/displayName=Print
+
+Params
+
+ NAME    TYPE     DESCRIPTION       DEFAULT VALUE
+ words   array    words to print    [hello world]
+ image   object   image reference   map[digest:sha256:abc url:alpine]
+
+Results
+
+ NAME   TYPE    DESCRIPTION
+ list   array   printed words

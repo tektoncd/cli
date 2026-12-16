@@ -1,0 +1,19 @@
+Name:          git-clone
+Namespace:     foo
+Description:   Clones a repo
+Image:         alpine/git
+Command:       [git]
+Args:          [clone]
+Labels:
+ app=git
+
+Params
+
+ NAME       TYPE     DESCRIPTION    DEFAULT VALUE
+ url        string   repo url       ---
+ revision   string   git revision   main
+
+Results
+
+ NAME     TYPE     DESCRIPTION
+ commit   string   the cloned commit
