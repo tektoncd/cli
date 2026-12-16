@@ -38,9 +38,9 @@ Further documentation available:
 
 ### v0.47 (LTS)
 
-- **Latest Release**: [v0.47.0][v0-47-0] (2026-11-13) ([docs][v0-47-0-docs])
-- **Initial Release**: [v0.47.0][v0-47-0] (2026-11-13) ([docs][v0-47-0-docs])
-- **End of Life**: 2027-11-13
+- **Latest Release**: [v0.47.0][v0-47-0] (2026-10-13) ([docs][v0-47-0-docs])
+- **Initial Release**: [v0.47.0][v0-47-0] (2026-10-13) ([docs][v0-47-0-docs])
+- **End of Life**: 2027-10-12
 
 ### v0.46 (LTS)
 
