@@ -226,6 +226,10 @@ metadata:
 		{name: "duplicate key", content: duplicate, wantErrs: []string{"image"}},
 		{name: "unknown field in json", content: jsonTask, wantErrs: []string{"workngDir"}},
 		{name: "generateName only is accepted", content: generated},
+		{name: "long generateName is truncated like the API server", content: strings.Replace(generated, "release-", strings.Repeat("a", 59)+"-", 1)},
+		{name: "flow-style yaml", content: `{apiVersion: tekton.dev/v1, kind: Task, metadata: {name: flow}, spec: {params: [{name: p}]}}`, wantErrs: []string{"Task flow is invalid"}, wantNot: []string{"parseable"}},
+		{name: "json followed by yaml", content: jsonTask + "\n---\n" + taskWithoutSteps, wantErrs: []string{"workngDir", "Task nosteps is invalid"}, wantNot: []string{"parseable"}},
+		{name: "concatenated json", content: jsonTask + jsonTask, wantErrs: []string{"workngDir"}, wantNot: []string{"parseable"}},
 		{name: "generateName only still gets its spec checked", content: generatedBad, wantErrs: []string{"Task bad-* is invalid"}, wantNot: []string{"should have a name"}},
 		{
 			name:     "later documents are still checked after an unsupported kind",

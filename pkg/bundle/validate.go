@@ -29,10 +29,15 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/serializer"
 	"k8s.io/apimachinery/pkg/util/yaml"
 	"knative.dev/pkg/apis"
+	sigsyaml "sigs.k8s.io/yaml"
 )
 
 // generatedNameSuffix stands in for the random suffix Kubernetes appends to metadata.generateName.
 const generatedNameSuffix = "xxxxx"
+
+// maxGenerateNamePrefix is how much of metadata.generateName Kubernetes keeps
+// before appending the suffix, so the generated name fits in 63 characters.
+const maxGenerateNamePrefix = 63 - len(generatedNameSuffix)
 
 // ValidateTektonObjects decodes every Tekton object in contents, applies the
 // defaults and runs the same validation the Tekton webhook runs on create, so
@@ -53,6 +58,16 @@ func ValidateTektonObjects(ctx context.Context, contents []string) error {
 				continue
 			} else if bytes.Equal(bytes.TrimSpace(jsonDoc), []byte("null")) {
 				continue
+			}
+
+			// flow-style YAML starts with '{' too, but the decoder would read it as JSON
+			if yaml.IsJSONBuffer(raw) && !json.Valid(raw) {
+				converted, err := sigsyaml.YAMLToJSONStrict(raw)
+				if err != nil {
+					errs = append(errs, fmt.Errorf("found a spec that isn't YAML or JSON parseable (document %d): %w", doc, err))
+					continue
+				}
+				raw = converted
 			}
 
 			obj, gvk, err := decoder.Decode(raw, nil, nil)
@@ -101,28 +116,50 @@ func validationName(obj runtime.Object) (string, error) {
 	if !ok || metaObj.GetGenerateName() == "" {
 		return getObjectName(obj)
 	}
-	generated := metaObj.GetGenerateName() + generatedNameSuffix
-	metaObj.SetName(generated)
+	prefix := metaObj.GetGenerateName()
+	if len(prefix) > maxGenerateNamePrefix {
+		prefix = prefix[:maxGenerateNamePrefix]
+	}
+	metaObj.SetName(prefix + generatedNameSuffix)
 	return metaObj.GetGenerateName() + "*", nil
 }
 
 // splitDocuments cuts contents into its raw YAML or JSON documents without converting them,
 // so strict decoding sees the original keys. Documents read before a split error are still returned.
 func splitDocuments(contents string) ([][]byte, error) {
-	var docs [][]byte
 	if yaml.IsJSONBuffer([]byte(strings.TrimSpace(contents))) {
-		dec := json.NewDecoder(strings.NewReader(contents))
-		for {
-			var raw json.RawMessage
-			if err := dec.Decode(&raw); err != nil {
-				if err == io.EOF {
-					return docs, nil
-				}
-				return docs, fmt.Errorf("found a spec that isn't YAML or JSON parseable (document %d): %w", len(docs)+1, err)
-			}
-			docs = append(docs, raw)
+		docs, err := splitJSONStream(contents)
+		if err == nil {
+			return docs, nil
 		}
+		// a leading '{' can also be flow-style YAML or JSON followed by "---",
+		// so use the YAML split when it reads every document
+		if yamlDocs, yamlErr := splitYAMLDocuments(contents); yamlErr == nil && allParse(yamlDocs) {
+			return yamlDocs, nil
+		}
+		return docs, err
 	}
+	return splitYAMLDocuments(contents)
+}
+
+// splitJSONStream reads concatenated JSON documents, which the YAML reader can't split.
+func splitJSONStream(contents string) ([][]byte, error) {
+	var docs [][]byte
+	dec := json.NewDecoder(strings.NewReader(contents))
+	for {
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			if err == io.EOF {
+				return docs, nil
+			}
+			return docs, fmt.Errorf("found a spec that isn't YAML or JSON parseable (document %d): %w", len(docs)+1, err)
+		}
+		docs = append(docs, raw)
+	}
+}
+
+func splitYAMLDocuments(contents string) ([][]byte, error) {
+	var docs [][]byte
 	reader := yaml.NewYAMLReader(bufio.NewReader(strings.NewReader(contents)))
 	for {
 		raw, err := reader.Read()
@@ -134,4 +171,13 @@ func splitDocuments(contents string) ([][]byte, error) {
 		}
 		docs = append(docs, raw)
 	}
+}
+
+func allParse(docs [][]byte) bool {
+	for _, raw := range docs {
+		if _, err := yaml.ToJSON(raw); err != nil {
+			return false
+		}
+	}
+	return true
 }
