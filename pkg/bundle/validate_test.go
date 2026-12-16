@@ -94,6 +94,11 @@ func TestValidateTektonObjects(t *testing.T) {
 			wantErrs: []string{"(document 1)", "Task nosteps is invalid"},
 		},
 		{
+			name:     "unparseable YAML keeps earlier decode errors",
+			contents: []string{"apiVersion: tekton.dev/v1\nkind: Task\nmetadata:\n  name: badspec\nspec: []\n---\nkind: [\n"},
+			wantErrs: []string{"(document 1)", "isn't YAML or JSON parseable (document 2)"},
+		},
+		{
 			name:     "unknown field is rejected",
 			contents: []string{strings.Replace(validTask, "script:", "scripts:", 1)},
 			wantErrs: []string{"unknown field", "scripts"},

@@ -50,7 +50,9 @@ func decodeObjectsWithOptions(contents string, opts decodeOptions, handler decod
 			if err == io.EOF {
 				break
 			}
-			return fmt.Errorf("found a spec that isn't YAML or JSON parseable (document %d): %w", doc, err)
+			// The rest of the stream can't be read, but keep what was already
+			// collected so earlier failures aren't hidden.
+			return errors.Join(append(errs, fmt.Errorf("found a spec that isn't YAML or JSON parseable (document %d): %w", doc, err))...)
 		}
 
 		spec.Raw = bytes.TrimSpace(spec.Raw)
