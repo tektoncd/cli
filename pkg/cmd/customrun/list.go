@@ -56,6 +56,7 @@ type ListOptions struct {
 	Reverse       bool
 	AllNamespaces bool
 	NoHeaders     bool
+	Fields        []string
 }
 
 func listCommand(p cli.Params) *cobra.Command {
@@ -88,6 +89,21 @@ List CustomRuns as a YAML array:
 				return exitcode.New(exitcode.InvalidInput, "limit was %d but must be a positive number", opts.Limit)
 			}
 
+			output, err := cmd.LocalFlags().GetString("output")
+			if err != nil {
+				return fmt.Errorf("output option not set properly: %v", err)
+			}
+
+			// Validate fields if provided
+			if err := formatted.ValidateFields(opts.Fields); err != nil {
+				return exitcode.New(exitcode.InvalidInput, "%v", err)
+			}
+
+			// --fields is only supported with json/ndjson output
+			if len(opts.Fields) > 0 && output != "ndjson" && output != "json" {
+				return exitcode.New(exitcode.InvalidInput, "--fields is only supported with --output json or --output ndjson")
+			}
+
 			crs, err := list(p, opts.Limit, opts.LabelSelector, opts.AllNamespaces)
 			if err != nil {
 				return fmt.Errorf("failed to list CustomRuns from namespace %s: %w", p.Namespace(), err)
@@ -96,12 +112,12 @@ List CustomRuns as a YAML array:
 			if crs != nil && opts.Reverse {
 				reverse(crs)
 			}
-
-			output, err := cmd.LocalFlags().GetString("output")
-			if err != nil {
-				return fmt.Errorf("output option not set properly: %v", err)
-			}
-			if output == "name" && crs != nil {
+			switch {
+			case output == "ndjson" && crs != nil:
+				return formatted.PrintNDJSON(cmd.OutOrStdout(), crs, opts.Fields, f.JSONYamlPrintFlags.ShowManagedFields)
+			case output == "json" && len(opts.Fields) > 0 && crs != nil:
+				return formatted.PrintJSON(cmd.OutOrStdout(), crs, opts.Fields, f.JSONYamlPrintFlags.ShowManagedFields)
+			case output == "name" && crs != nil:
 				w := cmd.OutOrStdout()
 				for _, tr := range crs.Items {
 					_, err := fmt.Fprintf(w, "customrun.tekton.dev/%s\n", tr.Name)
@@ -110,7 +126,7 @@ List CustomRuns as a YAML array:
 					}
 				}
 				return nil
-			} else if output != "" && crs != nil {
+			case output != "" && crs != nil:
 				p, err := f.ToPrinter()
 				if err != nil {
 					return err
@@ -137,11 +153,14 @@ List CustomRuns as a YAML array:
 	}
 
 	f.AddFlags(c)
+	c.Flags().Lookup("output").Usage = "Output format. One of: (json, yaml, ndjson, name, go-template, go-template-file, template, templatefile, jsonpath, jsonpath-as-json, jsonpath-file)."
+	c.Flags().Lookup("show-managed-fields").Usage = "If true, keep the managedFields when printing objects in JSON, YAML, or NDJSON format."
 	c.Flags().IntVarP(&opts.Limit, "limit", "", 0, "Limits the number of CustomRuns. If the limit value is 0 returns all")
 	c.Flags().StringVarP(&opts.LabelSelector, "label", "", opts.LabelSelector, "A selector (label query) to filter on, supports '=', '==', and '!='")
 	c.Flags().BoolVarP(&opts.Reverse, "reverse", "", opts.Reverse, "list CustomRuns in reverse order")
 	c.Flags().BoolVarP(&opts.AllNamespaces, "all-namespaces", "A", opts.AllNamespaces, "list CustomRuns from all namespaces")
 	c.Flags().BoolVarP(&opts.NoHeaders, "no-headers", "", opts.NoHeaders, "do not print column headers with output (default print column headers with output)")
+	c.Flags().StringSliceVar(&opts.Fields, "fields", opts.Fields, "Comma-separated list of fields to include in output (e.g. metadata.name,status.startTime); only used with --output json or --output ndjson")
 	return c
 }
 

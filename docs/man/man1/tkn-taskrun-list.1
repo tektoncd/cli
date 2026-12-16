@@ -28,6 +28,10 @@ Lists TaskRuns in a namespace
     If true, ignore any errors in templates when a field or map key is missing in the template. Only applies to golang and jsonpath output formats.
 
 .PP
+\fB\-\-fields\fP=[]
+    Comma\-separated list of fields to include in output (e.g. metadata.name,status.conditions.0.reason); only used with \-\-output json or \-\-output ndjson
+
+.PP
 \fB\-h\fP, \fB\-\-help\fP[=false]
     help for list
 
@@ -45,7 +49,7 @@ Lists TaskRuns in a namespace
 
 .PP
 \fB\-o\fP, \fB\-\-output\fP=""
-    Output format. One of: (json, yaml, name, go\-template, go\-template\-file, template, templatefile, jsonpath, jsonpath\-as\-json, jsonpath\-file).
+    Output format. One of: (json, yaml, ndjson, name, go\-template, go\-template\-file, template, templatefile, jsonpath, jsonpath\-as\-json, jsonpath\-file).
 
 .PP
 \fB\-\-reverse\fP[=false]
@@ -53,7 +57,7 @@ Lists TaskRuns in a namespace
 
 .PP
 \fB\-\-show\-managed\-fields\fP[=false]
-    If true, keep the managedFields when printing objects in JSON or YAML format.
+    If true, keep the managedFields when printing objects in JSON, YAML, or NDJSON format.
 
 .PP
 \fB\-\-template\fP=""
@@ -124,6 +128,30 @@ List TaskRuns as a YAML array:
 
 .nf
 tkn taskrun list \-o yaml
+
+.fi
+.RE
+
+.PP
+List TaskRuns with specific fields only:
+
+.PP
+.RS
+
+.nf
+tkn taskrun list \-\-fields metadata.name,status.startTime,status.completionTime \-o json
+
+.fi
+.RE
+
+.PP
+List TaskRuns as NDJSON with selected fields:
+
+.PP
+.RS
+
+.nf
+tkn taskrun list \-\-fields metadata.name,status.conditions.0.reason \-o ndjson
 
 .fi
 .RE
