@@ -23,6 +23,7 @@ import (
 	"github.com/tektoncd/cli/pkg/formatted"
 	v1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	duckv1 "knative.dev/pkg/apis/duck/v1"
 )
 
@@ -172,21 +173,27 @@ func TestPrintNDJSON_emptyList(t *testing.T) {
 // in the source (e.g. status.completionTime for a running PipelineRun) is
 // emitted as JSON null rather than being dropped.
 func TestPrintNDJSON_nullValuePreserved(t *testing.T) {
-	list := &v1.PipelineRunList{
-		Items: []v1.PipelineRun{
+	// A typed PipelineRun can't exercise this: CompletionTime has an
+	// `omitempty` json tag, so a nil value is dropped entirely by
+	// unstructured conversion rather than surviving as an explicit null.
+	// Build the list item directly so status.completionTime is present
+	// with a literal nil value, as it would be for a running PipelineRun
+	// read back from the API server.
+	list := &unstructured.UnstructuredList{
+		Items: []unstructured.Unstructured{
 			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "running",
-					Namespace: "default",
+				Object: map[string]any{
+					"metadata": map[string]any{"name": "running", "namespace": "default"},
+					"status": map[string]any{
+						"completionTime": nil,
+					},
 				},
-				// CompletionTime intentionally absent (nil).
 			},
 		},
 	}
 
 	var buf bytes.Buffer
-	// Request metadata.name — present and non-nil.
-	if err := formatted.PrintNDJSON(&buf, list, []string{"metadata.name"}, false); err != nil {
+	if err := formatted.PrintNDJSON(&buf, list, []string{"metadata.name", "status.completionTime"}, false); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	lines := splitLines(buf.String())
@@ -203,6 +210,18 @@ func TestPrintNDJSON_nullValuePreserved(t *testing.T) {
 	}
 	if _, ok := meta["name"]; !ok {
 		t.Errorf("expected metadata.name to be present")
+	}
+
+	status, ok := m["status"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected status key")
+	}
+	completionTime, ok := status["completionTime"]
+	if !ok {
+		t.Fatalf("expected status.completionTime key to be present in output")
+	}
+	if completionTime != nil {
+		t.Errorf("expected status.completionTime to be null, got %v", completionTime)
 	}
 }
 
@@ -660,6 +679,59 @@ func TestValidateFields_syntax(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPrintNDJSON_showManagedFieldsDoesNotMutateCaller guards against
+// clearing managedFields on the caller's actual list items: meta.EachListItem
+// hands the callback a pointer into the original backing slice, so without a
+// defensive copy, SetManagedFields(nil) would permanently erase the caller's
+// data instead of just omitting it from this one print call.
+func TestPrintNDJSON_showManagedFieldsDoesNotMutateCaller(t *testing.T) {
+	newList := func() *v1.PipelineRunList {
+		return &v1.PipelineRunList{
+			Items: []v1.PipelineRun{
+				{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:          "pr-1",
+						ManagedFields: []metav1.ManagedFieldsEntry{{Manager: "kubectl"}},
+					},
+				},
+			},
+		}
+	}
+
+	t.Run("ndjson", func(t *testing.T) {
+		prList := newList()
+		var buf bytes.Buffer
+		if err := formatted.PrintNDJSON(&buf, prList, nil, false); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		var m map[string]any
+		if err := json.Unmarshal(buf.Bytes(), &m); err != nil {
+			t.Fatalf("line is not valid JSON: %v", err)
+		}
+		meta, _ := m["metadata"].(map[string]any)
+		if _, ok := meta["managedFields"]; ok {
+			t.Errorf("expected managedFields to be omitted from output, got %v", meta)
+		}
+
+		if len(prList.Items[0].ManagedFields) != 1 {
+			t.Errorf("caller's list was mutated: expected managedFields to survive on the original object, got %d entries", len(prList.Items[0].ManagedFields))
+		}
+	})
+
+	t.Run("json", func(t *testing.T) {
+		prList := newList()
+		var buf bytes.Buffer
+		if err := formatted.PrintJSON(&buf, prList, []string{"metadata.name"}, false); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if len(prList.Items[0].ManagedFields) != 1 {
+			t.Errorf("caller's list was mutated: expected managedFields to survive on the original object, got %d entries", len(prList.Items[0].ManagedFields))
+		}
+	})
 }
 
 func TestPrintNDJSON_deduplication(t *testing.T) {

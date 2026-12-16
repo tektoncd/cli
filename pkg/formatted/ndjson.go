@@ -34,8 +34,10 @@ func PrintNDJSON(w io.Writer, obj runtime.Object, fields []string, showManagedFi
 	fields = deduplicateFields(fields)
 
 	return meta.EachListItem(obj, func(o runtime.Object) error {
-		// Filter out managedFields if needed
+		// Filter out managedFields if needed. Deep-copy the item first so
+		// clearing managedFields doesn't mutate the caller's list.
 		if !showManagedFields {
+			o = o.DeepCopyObject()
 			if accessor, err := meta.Accessor(o); err == nil {
 				accessor.SetManagedFields(nil)
 			}
@@ -83,8 +85,10 @@ func PrintJSON(w io.Writer, obj runtime.Object, fields []string, showManagedFiel
 	// Apply field projection to each item
 	items := []map[string]any{}
 	err := meta.EachListItem(obj, func(o runtime.Object) error {
-		// Filter out managedFields if needed
+		// Filter out managedFields if needed. Deep-copy the item first so
+		// clearing managedFields doesn't mutate the caller's list.
 		if !showManagedFields {
+			o = o.DeepCopyObject()
 			if accessor, err := meta.Accessor(o); err == nil {
 				accessor.SetManagedFields(nil)
 			}
