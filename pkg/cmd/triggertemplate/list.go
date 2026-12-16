@@ -20,6 +20,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/tektoncd/cli/pkg/cli"
+	"github.com/tektoncd/cli/pkg/exitcode"
 	"github.com/tektoncd/cli/pkg/formatted"
 	"github.com/tektoncd/cli/pkg/triggertemplate"
 	"github.com/tektoncd/triggers/pkg/apis/triggers/v1beta1"
@@ -74,12 +75,12 @@ List TriggerTemplates as a YAML array:
 
 			// Validate fields if provided
 			if err := formatted.ValidateFields(opts.Fields); err != nil {
-				return err
+				return exitcode.New(exitcode.InvalidInput, "%v", err)
 			}
 
-			// --fields is only used with json/ndjson output; silently ignored for other formats
-			if len(opts.Fields) > 0 && output != "ndjson" && output != "json" && output != "" {
-				opts.Fields = nil // Ignore fields for non-JSON outputs
+			// --fields is only supported with json/ndjson output
+			if len(opts.Fields) > 0 && output != "ndjson" && output != "json" {
+				return exitcode.New(exitcode.InvalidInput, "--fields is only supported with --output json or --output ndjson")
 			}
 
 			cs, err := p.Clients()

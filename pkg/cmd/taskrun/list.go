@@ -76,7 +76,11 @@ List TaskRuns as a JSON array:
 
     tkn taskrun list -o json
 
-List TaskRuns with specific fields only (token-efficient for AI agents):
+List TaskRuns as a YAML array:
+
+    tkn taskrun list -o yaml
+
+List TaskRuns with specific fields only:
 
     tkn taskrun list --fields metadata.name,status.startTime,status.completionTime -o json
 
@@ -110,12 +114,12 @@ List TaskRuns as NDJSON with selected fields:
 
 			// Validate fields if provided
 			if err := formatted.ValidateFields(opts.Fields); err != nil {
-				return err
+				return exitcode.New(exitcode.InvalidInput, "%v", err)
 			}
 
-			// --fields is only used with json/ndjson output; silently ignored for other formats
-			if len(opts.Fields) > 0 && output != "ndjson" && output != "json" && output != "" {
-				opts.Fields = nil // Ignore fields for non-JSON outputs
+			// --fields is only supported with json/ndjson output
+			if len(opts.Fields) > 0 && output != "ndjson" && output != "json" {
+				return exitcode.New(exitcode.InvalidInput, "--fields is only supported with --output json or --output ndjson")
 			}
 
 			trs, err := list(p, task, opts.Limit, opts.LabelSelector, opts.AllNamespaces)
@@ -174,7 +178,7 @@ List TaskRuns as NDJSON with selected fields:
 	c.Flags().BoolVarP(&opts.Reverse, "reverse", "", opts.Reverse, "list TaskRuns in reverse order")
 	c.Flags().BoolVarP(&opts.AllNamespaces, "all-namespaces", "A", opts.AllNamespaces, "list TaskRuns from all namespaces")
 	c.Flags().BoolVarP(&opts.NoHeaders, "no-headers", "", opts.NoHeaders, "do not print column headers with output (default print column headers with output)")
-	c.Flags().StringSliceVar(&opts.Fields, "fields", opts.Fields, "Select specific fields to reduce payload size (e.g. metadata.name,status.conditions.0.reason); optimizes token usage for AI agents; only used with --output json or --output ndjson")
+	c.Flags().StringSliceVar(&opts.Fields, "fields", opts.Fields, "Comma-separated list of fields to include in output (e.g. metadata.name,status.conditions.0.reason); only used with --output json or --output ndjson")
 	return c
 }
 

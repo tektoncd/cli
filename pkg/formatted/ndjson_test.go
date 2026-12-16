@@ -463,6 +463,87 @@ func TestPrintNDJSON_bareArrayIndexNoSuffix(t *testing.T) {
 	}
 }
 
+// TestPrintNDJSON_ancestorAndDescendantOverlap covers selecting a field
+// together with one of its own descendants (e.g. "status" and
+// "status.conditions[0].reason"). The ancestor selection already contains
+// the descendant's data, so the descendant selector must be a no-op:
+// the result must be identical regardless of which order the two fields
+// are listed in, and the array index must never leak in as a literal map
+// key (e.g. "conditions[0]") instead of indexing the array.
+func TestPrintNDJSON_ancestorAndDescendantOverlap(t *testing.T) {
+	newList := func() *v1.PipelineRunList {
+		return &v1.PipelineRunList{
+			Items: []v1.PipelineRun{
+				{
+					ObjectMeta: metav1.ObjectMeta{Name: "pr-with-conditions"},
+					Status: v1.PipelineRunStatus{
+						Status: duckv1.Status{
+							Conditions: duckv1.Conditions{
+								{Reason: "Succeeded", Type: "Ready", Status: "True"},
+							},
+						},
+					},
+				},
+			},
+		}
+	}
+
+	cases := []struct {
+		name   string
+		fields []string
+	}{
+		{"ancestor-then-descendant-bracket", []string{"status", "status.conditions[0].reason"}},
+		{"descendant-then-ancestor-bracket", []string{"status.conditions[0].reason", "status"}},
+		{"ancestor-then-descendant-bare", []string{"status", "status.conditions.0.reason"}},
+		{"descendant-then-ancestor-bare", []string{"status.conditions.0.reason", "status"}},
+	}
+
+	var reference string
+	for _, c := range cases {
+		var buf bytes.Buffer
+		if err := formatted.PrintNDJSON(&buf, newList(), c.fields, false); err != nil {
+			t.Fatalf("%s: unexpected error: %v", c.name, err)
+		}
+		out := buf.String()
+
+		var m map[string]any
+		if err := json.Unmarshal([]byte(out), &m); err != nil {
+			t.Fatalf("%s: line is not valid JSON: %v", c.name, err)
+		}
+
+		status, ok := m["status"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s: expected status key, got %v", c.name, m)
+		}
+
+		// The array index must never leak in as a literal key such as
+		// "conditions[0]" sitting alongside the real "conditions" key.
+		for key := range status {
+			if key != "conditions" && key != "startTime" && key != "completionTime" {
+				t.Errorf("%s: unexpected literal key %q in status, status=%v", c.name, key, status)
+			}
+		}
+
+		conditions, ok := status["conditions"].([]any)
+		if !ok {
+			t.Fatalf("%s: expected status.conditions to be an array, got %T (%v)", c.name, status["conditions"], status)
+		}
+		if len(conditions) != 1 {
+			t.Fatalf("%s: expected status.conditions to have 1 element, got %d", c.name, len(conditions))
+		}
+		condObj, ok := conditions[0].(map[string]any)
+		if !ok || condObj["reason"] != "Succeeded" || condObj["type"] != "Ready" {
+			t.Errorf("%s: expected full condition to survive the overlap, got %v", c.name, conditions[0])
+		}
+
+		if reference == "" {
+			reference = out
+		} else if out != reference {
+			t.Errorf("%s: output differs by field order:\nreference=%s\ngot=%s", c.name, reference, out)
+		}
+	}
+}
+
 func TestValidateFields_empty(t *testing.T) {
 	// Empty slice should pass
 	if err := formatted.ValidateFields([]string{}); err != nil {

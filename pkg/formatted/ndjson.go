@@ -60,7 +60,11 @@ func PrintNDJSON(w io.Writer, obj runtime.Object, fields []string, showManagedFi
 
 // PrintJSON serialises a Kubernetes list object as a JSON array.
 // When fields is non-empty only those dot-separated paths are included
-// in each output object.
+// in each output object, and the output is reduced to {"items": [...]}
+// rather than the full list object (so apiVersion/kind/metadata are
+// dropped in favor of just the field-projected items). With no fields,
+// the full list object - apiVersion, kind, metadata, and items - is
+// marshalled unchanged.
 // If showManagedFields is false, metadata.managedFields is filtered out before projection.
 func PrintJSON(w io.Writer, obj runtime.Object, fields []string, showManagedFields bool) error {
 	if len(fields) == 0 {
@@ -127,7 +131,8 @@ func ValidateFields(fields []string) error {
 		trimmed := strings.TrimSpace(f)
 		if trimmed != "" {
 			hasNonEmpty = true
-			// Basic syntax validation: field names should be alphanumeric with dots, brackets, and underscores
+			// Basic syntax validation: checks dot/bracket structure (see validateFieldSyntax);
+			// it does not restrict which characters may appear in a field name.
 			if err := validateFieldSyntax(trimmed); err != nil {
 				return fmt.Errorf("invalid field %q: %w", f, err)
 			}

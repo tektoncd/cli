@@ -29,7 +29,7 @@ Lists TaskRuns in a namespace
 
 .PP
 \fB\-\-fields\fP=[]
-    Select specific fields to reduce payload size (e.g. metadata.name,status.conditions.0.reason); optimizes token usage for AI agents; only used with \-\-output json or \-\-output ndjson
+    Comma\-separated list of fields to include in output (e.g. metadata.name,status.conditions.0.reason); only used with \-\-output json or \-\-output ndjson
 
 .PP
 \fB\-h\fP, \fB\-\-help\fP[=false]
@@ -121,7 +121,19 @@ tkn taskrun list \-o json
 .RE
 
 .PP
-List TaskRuns with specific fields only (token\-efficient for AI agents):
+List TaskRuns as a YAML array:
+
+.PP
+.RS
+
+.nf
+tkn taskrun list \-o yaml
+
+.fi
+.RE
+
+.PP
+List TaskRuns with specific fields only:
 
 .PP
 .RS

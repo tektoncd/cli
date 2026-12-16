@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tektoncd/cli/pkg/exitcode"
 	"github.com/tektoncd/cli/pkg/test"
 	cb "github.com/tektoncd/cli/pkg/test/builder"
 	testDynamic "github.com/tektoncd/cli/pkg/test/dynamic"
@@ -1257,23 +1258,17 @@ func TestListPipelines_ndjson(t *testing.T) {
 		}
 	})
 
-	t.Run("--fields without ndjson is silently ignored", func(t *testing.T) {
+	t.Run("--fields without json/ndjson returns an error", func(t *testing.T) {
 		cmd := Command(p)
-		output, err := test.ExecuteCommand(cmd, "list", "-n", "namespace", "--fields", "metadata.name")
-		if err != nil {
-			t.Errorf("unexpected error when --fields used with table output (should be ignored): %v", err)
+		_, err := test.ExecuteCommand(cmd, "list", "-n", "namespace", "--fields", "metadata.name")
+		if err == nil {
+			t.Fatal("expected an error when --fields is used with table output")
 		}
-		// Should produce normal table output, not field-filtered output
-		if output == "" {
-			t.Error("expected table output, got empty string")
+		if !strings.Contains(err.Error(), "--fields is only supported with --output json or --output ndjson") {
+			t.Errorf("unexpected error message: %v", err)
 		}
-		// Table output should include headers and pipeline names
-		if !strings.Contains(output, "pipe-a") || !strings.Contains(output, "pipe-b") {
-			t.Errorf("expected normal table output with pipeline names, got: %s", output)
-		}
-		// Should include table headers like "NAME" and "AGE"
-		if !strings.Contains(output, "NAME") {
-			t.Errorf("expected table headers in output, got: %s", output)
+		if got := exitcode.CodeFrom(err); got != exitcode.InvalidInput {
+			t.Errorf("CodeFrom(--fields without json/ndjson) = %d, want %d (%v)", got, exitcode.InvalidInput, err)
 		}
 	})
 }

@@ -96,12 +96,12 @@ List CustomRuns as a YAML array:
 
 			// Validate fields if provided
 			if err := formatted.ValidateFields(opts.Fields); err != nil {
-				return err
+				return exitcode.New(exitcode.InvalidInput, "%v", err)
 			}
 
-			// --fields is only used with json/ndjson output; silently ignored for other formats
-			if len(opts.Fields) > 0 && output != "ndjson" && output != "json" && output != "" {
-				opts.Fields = nil // Ignore fields for non-JSON outputs
+			// --fields is only supported with json/ndjson output
+			if len(opts.Fields) > 0 && output != "ndjson" && output != "json" {
+				return exitcode.New(exitcode.InvalidInput, "--fields is only supported with --output json or --output ndjson")
 			}
 
 			crs, err := list(p, opts.Limit, opts.LabelSelector, opts.AllNamespaces)
