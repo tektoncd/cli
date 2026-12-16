@@ -1,0 +1,9 @@
+apiVersion: tekton.dev/v1beta1
+kind: StepAction
+metadata:
+  creationTimestamp: "2026-01-02T03:04:05Z"
+  name: kaniko
+  namespace: foo
+spec:
+  description: Builds an image
+  image: gcr.io/kaniko-project/executor

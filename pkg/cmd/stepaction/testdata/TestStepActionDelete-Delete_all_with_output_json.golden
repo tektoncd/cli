@@ -1,0 +1,6 @@
+{
+    "deleted": [
+        "git-clone",
+        "kaniko"
+    ]
+}

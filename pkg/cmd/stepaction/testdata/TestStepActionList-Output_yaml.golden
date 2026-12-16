@@ -1,0 +1,40 @@
+apiVersion: tekton.dev/v1beta1
+items:
+- apiVersion: tekton.dev/v1beta1
+  kind: StepAction
+  metadata:
+    creationTimestamp: "2026-01-02T03:04:05Z"
+    labels:
+      app: git
+    name: git-clone
+    namespace: foo
+  spec:
+    args:
+    - clone
+    command:
+    - git
+    description: Clones a repo
+    image: alpine/git
+    params:
+    - description: repo url
+      name: url
+      type: string
+    - default: main
+      description: git revision
+      name: revision
+      type: string
+    results:
+    - description: the cloned commit
+      name: commit
+- apiVersion: tekton.dev/v1beta1
+  kind: StepAction
+  metadata:
+    creationTimestamp: "2026-01-02T03:04:05Z"
+    name: kaniko
+    namespace: foo
+  spec:
+    description: Builds an image
+    image: gcr.io/kaniko-project/executor
+kind: StepActionList
+metadata:
+  resourceVersion: "4"

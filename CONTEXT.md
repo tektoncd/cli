@@ -22,7 +22,7 @@ Supported verbs per resource type:
 | `pipelinerun`, `taskrun` | `list`, `describe`, `logs`, `cancel`, `delete`, `export` |
 
 Other resource types (`customrun`, `eventlistener`, `triggerbinding`,
-`triggertemplate`, `clustertriggerbinding`, `bundle`, and `hub`) support
+`triggertemplate`, `clustertriggerbinding`, `stepaction`, `bundle`, and `hub`) support
 subsets of `list`, `describe`, and `delete`.
 
 ---
