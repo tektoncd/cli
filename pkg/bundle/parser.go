@@ -1,6 +1,7 @@
 package bundle
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
 	"k8s.io/apimachinery/pkg/util/yaml"
+	sigsyaml "sigs.k8s.io/yaml"
 )
 
 // decodedElementHandler is a function type that processes a single decoded resource from #decodeObjects. Errors are
@@ -39,6 +41,11 @@ func decodeObjectsWithOptions(contents string, opts decodeOptions, handler decod
 	}
 	tektonDecoder := serializer.NewCodecFactory(scheme.Scheme, mutators...).UniversalDeserializer()
 
+	var duplicateKeys map[int]error
+	if opts.strict {
+		duplicateKeys = duplicateKeyErrors(contents)
+	}
+
 	var errs []error
 
 	// Scratch object to decode raw manifest into.
@@ -62,7 +69,9 @@ func decodeObjectsWithOptions(contents string, opts decodeOptions, handler decod
 
 		specInJSON := string(spec.Raw)
 		obj, gvr, err := tektonDecoder.Decode(spec.Raw, nil, nil)
-		if err != nil {
+		if dupErr := duplicateKeys[doc]; dupErr != nil {
+			err = fmt.Errorf("failed to parse string as a Tekton object (document %d): %w", doc, dupErr)
+		} else if err != nil {
 			err = fmt.Errorf("failed to parse string as a Tekton object (document %d): %w: %q", doc, sanitizeDecodeError(err), truncate(specInJSON))
 		} else if gvr == nil {
 			err = fmt.Errorf("failed to parse raw tekton object with no kind or apiVersion (document %d): %s", doc, truncate(specInJSON))
@@ -80,6 +89,27 @@ func decodeObjectsWithOptions(contents string, opts decodeOptions, handler decod
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// duplicateKeyErrors returns, by document number, the YAML documents in contents
+// that repeat a key. Converting YAML to JSON keeps only the last value of a
+// repeated key, so the strict decoder never sees the duplicate. JSON streams are
+// skipped since their raw bytes reach the strict decoder unchanged.
+func duplicateKeyErrors(contents string) map[int]error {
+	if _, _, isJSON := yaml.GuessJSONStream(strings.NewReader(contents), 4096); isJSON {
+		return nil
+	}
+	reader := yaml.NewYAMLReader(bufio.NewReader(strings.NewReader(contents)))
+	errs := map[int]error{}
+	for doc := 1; ; doc++ {
+		raw, err := reader.Read()
+		if err != nil {
+			return errs
+		}
+		if _, err := sigsyaml.YAMLToJSONStrict(raw); err != nil {
+			errs[doc] = err
+		}
+	}
 }
 
 // sanitizeDecodeError replaces decoder errors that embed the whole manifest, like the

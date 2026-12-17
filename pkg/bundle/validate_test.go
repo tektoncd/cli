@@ -104,6 +104,16 @@ func TestValidateTektonObjects(t *testing.T) {
 			wantErrs: []string{"unknown field", "scripts"},
 		},
 		{
+			name:     "duplicate key is rejected",
+			contents: []string{validTask + "---\napiVersion: tekton.dev/v1\nkind: Task\nmetadata:\n  name: dup\nspec:\n  steps:\n    - name: a\n      image: busybox\n      image: alpine\n"},
+			wantErrs: []string{"(document 2)", "already set in map"},
+		},
+		{
+			name:     "duplicate key in a JSON stream is rejected",
+			contents: []string{`{"apiVersion":"tekton.dev/v1","kind":"Task","metadata":{"name":"dup"},"spec":{"steps":[{"name":"a","image":"busybox","image":"alpine"}]}}`},
+			wantErrs: []string{"(document 1)", "duplicate field"},
+		},
+		{
 			name:     "object without a name",
 			contents: []string{taskWithoutName},
 			wantErrs: []string{"Task: kubernetes resources should have a name"},
