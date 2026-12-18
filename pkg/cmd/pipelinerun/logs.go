@@ -21,6 +21,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/tektoncd/cli/pkg/cli"
+	"github.com/tektoncd/cli/pkg/exitcode"
 	"github.com/tektoncd/cli/pkg/formatted"
 	"github.com/tektoncd/cli/pkg/log"
 	"github.com/tektoncd/cli/pkg/options"
@@ -36,11 +37,16 @@ const (
 
 func logCommand(p cli.Params) *cobra.Command {
 	opts := &options.LogOptions{Params: p}
-	eg := `Show the logs of PipelineRun named 'foo' from namespace 'bar':
+	eg := `
+Show the logs of PipelineRun named 'foo' from the namespace 'bar':
 
     tkn pipelinerun logs foo -n bar
 
-Show the logs of PipelineRun named 'microservice-1' for Task 'build' only from namespace 'bar':
+Show the live logs of PipelineRun named 'foo' from namespace 'bar':
+
+    tkn pipelinerun logs -f foo -n bar
+
+Show the logs of PipelineRun named 'microservice-1' for task 'build' only from namespace 'bar':
 
     tkn pr logs microservice-1 -t build -n bar
 
@@ -51,8 +57,11 @@ Show the logs of PipelineRun named 'microservice-1' for all Tasks and steps (inc
 Show the logs of PipelineRun named 'microservice-1' for failed Tasks and steps only from namespace 'bar':
 
     tkn pr logs microservice-1 --log-failed -n bar
-   `
 
+Show the logs of PipelineRun named 'foo' in JSON format:
+
+    tkn pr logs foo -o json
+`
 	c := &cobra.Command{
 		Use:                   "logs",
 		DisableFlagsInUseLine: true,
@@ -75,7 +84,10 @@ Show the logs of PipelineRun named 'microservice-1' for failed Tasks and steps o
 
 			opts.Stream = &cli.Stream{
 				Out: cmd.OutOrStdout(),
-				Err: cmd.OutOrStderr(),
+				// In JSON mode Execute suppresses Cobra's advisory output by
+				// setting the leaf command's error writer to io.Discard. Runtime
+				// diagnostics must still use the root command's real stderr.
+				Err: cmd.Root().ErrOrStderr(),
 			}
 
 			return Run(opts)
@@ -88,6 +100,7 @@ Show the logs of PipelineRun named 'microservice-1' for failed Tasks and steps o
 	c.Flags().BoolVarP(&opts.Follow, "follow", "f", false, "stream live logs")
 	c.Flags().BoolVarP(&opts.Timestamps, "timestamps", "", false, "show logs with timestamp")
 	c.Flags().BoolVarP(&opts.Prefixing, "prefix", "", true, "prefix each log line with the log source (task name and step name)")
+	c.Flags().StringVarP(&opts.Output, "output", "o", "", "Output format. One of: json")
 	c.Flags().BoolVarP(&opts.Long, "long", "", false, "show logs with task display name (display name and step name)")
 	c.Flags().BoolVarP(&opts.ExitWithPrError, "exit-with-pipelinerun-error", "E", false, "exit with pipelinerun to the unix shell, 0 if success, 1 if error or unknown status")
 	c.Flags().BoolVarP(&opts.Failed, "log-failed", "", false, "show logs for failed tasks and steps only")
@@ -97,6 +110,17 @@ Show the logs of PipelineRun named 'microservice-1' for failed Tasks and steps o
 }
 
 func Run(opts *options.LogOptions) error {
+	if err := opts.ValidateOutputFormat(); err != nil {
+		return err
+	}
+
+	if opts.Output == formatted.OutputJSON && opts.PipelineRunName == "" && !opts.Last {
+		return exitcode.New(
+			exitcode.InvalidInput,
+			"JSON output requires a PipelineRun name or --last",
+		)
+	}
+
 	if opts.PipelineRunName == "" {
 		if err := opts.ValidateOpts(); err != nil {
 			return err
@@ -115,19 +139,35 @@ func Run(opts *options.LogOptions) error {
 	if err != nil {
 		return err
 	}
+	defer lr.Cancel()
 
-	log.NewWriter(log.LogTypePipeline, opts.Prefixing).WithDisplayName(opts.Long).Write(opts.Stream, logC, errC)
+	if err := log.NewWriter(log.LogTypePipeline, opts.Prefixing).
+		WithOutput(opts.Output).
+		WithDisplayName(opts.Long).
+		Write(opts.Stream, logC, errC); err != nil {
+		return err
+	}
 
-	// get pipelinerun status
+	// Get PipelineRun status.
 	if opts.ExitWithPrError {
 		clients, err := opts.Params.Clients()
 		if err != nil {
 			return err
 		}
-		pr, err := pipelinerunpkg.GetPipelineRun(pipelineRunGroupResource, clients, opts.PipelineRunName, opts.Params.Namespace())
+
+		pr, err := pipelinerunpkg.GetPipelineRun(
+			pipelineRunGroupResource,
+			clients,
+			opts.PipelineRunName,
+			opts.Params.Namespace(),
+		)
 		if err != nil {
 			return err
 		}
+
+		lr.Cancel()
+		// The command must exit with the PipelineRun status; Cancel is called explicitly above.
+		//nolint:gocritic // os.Exit intentionally bypasses deferred cleanup.
 		os.Exit(prStatusToUnixStatus(pr))
 	}
 
@@ -167,7 +207,14 @@ func askRunName(opts *options.LogOptions) error {
 	}
 
 	if len(prs) == 0 {
-		fmt.Fprint(os.Stdout, "No PipelineRuns found")
+		output := opts.Stream.Out
+		if opts.Output == formatted.OutputJSON {
+			return &exitcode.Error{
+				Code:    exitcode.NotFound,
+				Message: "No PipelineRuns found",
+			}
+		}
+		fmt.Fprint(output, "No PipelineRuns found")
 		return nil
 	}
 

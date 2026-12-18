@@ -27,6 +27,7 @@ import (
 	"github.com/ktr0731/go-fuzzyfinder"
 	"github.com/tektoncd/cli/pkg/cli"
 	"github.com/tektoncd/cli/pkg/exitcode"
+	"github.com/tektoncd/cli/pkg/formatted"
 	pipelinerunpkg "github.com/tektoncd/cli/pkg/pipelinerun"
 	"github.com/tektoncd/cli/pkg/pods/stream"
 	taskrunpkg "github.com/tektoncd/cli/pkg/taskrun"
@@ -54,6 +55,7 @@ type LogOptions struct {
 	Long            bool
 	ExitWithPrError bool
 	Failed          bool
+	Output          string
 	// ActivityTimeout is the amount of time to wait for some activity
 	// (e.g. Pod ready) before giving up.
 	ActivityTimeout time.Duration
@@ -74,7 +76,24 @@ func NewLogOptions(p cli.Params) *LogOptions {
 
 func (opts *LogOptions) ValidateOpts() error {
 	if opts.Limit <= 0 {
-		return exitcode.New(exitcode.InvalidInput, "limit was %d but must be a positive number", opts.Limit)
+		return exitcode.New(
+			exitcode.InvalidInput,
+			"limit was %d but must be a positive number",
+			opts.Limit,
+		)
+	}
+	return nil
+}
+
+func (opts *LogOptions) ValidateOutputFormat() error {
+	opts.Output = formatted.NormalizeOutput(opts.Output)
+	if opts.Output != "" && opts.Output != formatted.OutputJSON {
+		return exitcode.New(
+			exitcode.InvalidInput,
+			"unsupported output format %q; supported formats: %s",
+			opts.Output,
+			formatted.OutputJSON,
+		)
 	}
 	return nil
 }

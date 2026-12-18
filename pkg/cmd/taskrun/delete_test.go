@@ -1330,13 +1330,14 @@ func TestTaskRunDelete(t *testing.T) {
 
 			out, err := test.ExecuteCommand(taskrun, tp.command...)
 			if tp.wantError {
-				if err == nil {
+				switch {
+				case err == nil:
 					t.Errorf("error expected here")
-				} else if tp.wantErrorContains != "" {
+				case tp.wantErrorContains != "":
 					if !strings.Contains(err.Error(), tp.wantErrorContains) {
 						t.Errorf("expected error containing %q, got %q", tp.wantErrorContains, err.Error())
 					}
-				} else {
+				default:
 					test.AssertOutput(t, tp.want, err.Error())
 				}
 
