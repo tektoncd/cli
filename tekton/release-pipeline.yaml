@@ -94,8 +94,9 @@ spec:
           workspace: shared-workspace
     - name: release
       runAfter: [build, unit-tests]
-      taskRef:
-        name: goreleaser
+      workspaces:
+        - name: source
+          workspace: shared-workspace
       params:
         - name: package
           value: $(params.package)
@@ -103,10 +104,35 @@ spec:
           value: $(params.github-token-secret)
         - name: github-token-secret-key
           value: $(params.github-token-secret-key)
-        - name: image
-          value: goreleaser/goreleaser:v2.18.0
-        - name: flags
-          value: --timeout=60m
-      workspaces:
-        - name: source
-          workspace: shared-workspace
+      taskSpec:
+        params:
+          - name: package
+          - name: github-token-secret
+          - name: github-token-secret-key
+        workspaces:
+          - name: source
+        steps:
+          # TODO(#3297): keyless signing needs a Fulcio-trusted workload
+          # identity. cosign picks up an ambient OIDC token from
+          # /var/run/sigstore/cosign/oidc-token (its "filesystem" provider),
+          # so a projected service account token with the `sigstore` audience
+          # must be mounted here and the cluster issuer registered with
+          # Fulcio. Without it cosign falls back to an interactive browser
+          # flow and the unattended release will hang.
+          - name: release-with-cosign
+            # The image already bundles cosign, so the release step never
+            # fetches a binary while holding GITHUB_TOKEN.
+            image: goreleaser/goreleaser:v2.18.0
+            workingDir: $(workspaces.source.path)
+            env:
+              - name: GITHUB_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: $(params.github-token-secret)
+                    key: $(params.github-token-secret-key)
+            script: |
+              #!/bin/sh
+              set -ex
+              git config --global --add safe.directory $(workspaces.source.path)
+              cosign version
+              goreleaser release --clean --timeout=60m
