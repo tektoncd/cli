@@ -27,19 +27,24 @@ Show the logs of TaskRun named 'microservice-1' for step 'build' only from names
 
     tkn tr logs microservice-1 -s build -n bar
 
+Show the logs of TaskRun named 'foo' in JSON format:
+
+    tkn tr logs foo -o json
+
 
 ### Options
 
 ```
-  -a, --all            show all logs including init steps injected by tekton
-  -f, --follow         stream live logs
-  -F, --fzf            use fzf to select a TaskRun
-  -h, --help           help for logs
-  -L, --last           show logs for last TaskRun
-      --limit int      lists number of TaskRuns (default 5)
-      --prefix         prefix each log line with the log source (step name) (default true)
-  -s, --step strings   show logs for mentioned steps only
-  -t, --timestamps     show logs with timestamp
+  -a, --all             show all logs including init steps injected by tekton
+  -f, --follow          stream live logs
+  -F, --fzf             use fzf to select a TaskRun
+  -h, --help            help for logs
+  -L, --last            show logs for last TaskRun
+      --limit int       lists number of TaskRuns (default 5)
+  -o, --output string   Output format. One of: json
+      --prefix          prefix each log line with the log source (step name) (default true)
+  -s, --step strings    show logs for mentioned steps only
+  -t, --timestamps      show logs with timestamp
 ```
 
 ### Options inherited from parent commands

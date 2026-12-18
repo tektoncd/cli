@@ -15,11 +15,26 @@
 package log //nolint:revive
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
+	"time"
 
 	"github.com/tektoncd/cli/pkg/cli"
 	"github.com/tektoncd/cli/pkg/formatted"
 )
+
+type fullWriter struct {
+	io.Writer
+}
+
+func (w fullWriter) Write(p []byte) (int, error) {
+	n, err := w.Writer.Write(p)
+	if err == nil && n != len(p) {
+		err = io.ErrShortWrite
+	}
+	return n, err
+}
 
 // Writer helps logging pod"s log
 type Writer struct {
@@ -27,6 +42,7 @@ type Writer struct {
 	logType     string
 	prefixing   bool
 	displayName bool
+	output      string
 }
 
 // NewWriter returns the new instance of LogWriter
@@ -38,14 +54,31 @@ func NewWriter(logType string, prefixing bool) *Writer {
 	}
 }
 
+// WithOutput sets the output format.
+func (lw *Writer) WithOutput(output string) *Writer {
+	lw.output = output
+	return lw
+}
+
 // WithDisplayName sets the display name
 func (lw *Writer) WithDisplayName(displayName bool) *Writer {
 	lw.displayName = displayName
 	return lw
 }
 
-// Write formatted pod's logs
-func (lw *Writer) Write(s *cli.Stream, logC <-chan Log, errC <-chan error) {
+// Write formats pod logs.
+func (lw *Writer) Write(s *cli.Stream, logC <-chan Log, errC <-chan error) error {
+	type jsonLogEntry struct {
+		Task        string `json:"task,omitempty"`
+		DisplayName string `json:"displayName,omitempty"`
+		Step        string `json:"step,omitempty"`
+		Timestamp   string `json:"timestamp,omitempty"`
+		Message     string `json:"message"`
+	}
+
+	encoder := json.NewEncoder(fullWriter{Writer: s.Out})
+	encoder.SetEscapeHTML(false) // Prevents escaping <, >, & in log messages
+
 	for logC != nil || errC != nil {
 		select {
 		case l, ok := <-logC:
@@ -54,11 +87,36 @@ func (lw *Writer) Write(s *cli.Stream, logC <-chan Log, errC <-chan error) {
 				continue
 			}
 
-			if l.Log == "EOFLOG" {
-				fmt.Fprintf(s.Out, "\n")
+			if l.EndOfStep {
+				if lw.output != "json" {
+					fmt.Fprintf(s.Out, "\n")
+				}
 				continue
 			}
 
+			if lw.output == "json" {
+				entry := jsonLogEntry{
+					Task:    l.Task,
+					Step:    l.Step,
+					Message: l.Log,
+				}
+
+				if lw.displayName && l.TaskDisplayName != "" {
+					entry.DisplayName = l.TaskDisplayName
+				}
+
+				if !l.Timestamp.IsZero() {
+					entry.Timestamp = l.Timestamp.Format(time.RFC3339Nano)
+				}
+
+				// Encode() automatically flushes and adds a newline (NDJSON)
+				if err := encoder.Encode(entry); err != nil {
+					return fmt.Errorf("failed to encode log entry: %w", err)
+				}
+				continue
+			}
+
+			// Preserve display-name behavior for human-readable output.
 			if lw.displayName && l.TaskDisplayName != "" {
 				l.Task = l.TaskDisplayName
 			}
@@ -72,13 +130,21 @@ func (lw *Writer) Write(s *cli.Stream, logC <-chan Log, errC <-chan error) {
 				}
 			}
 
+			if !l.Timestamp.IsZero() {
+				fmt.Fprintf(s.Out, "%s ", l.Timestamp.Format("2006-01-02T15:04:05.000000000Z07:00"))
+			}
+
 			fmt.Fprintf(s.Out, "%s\n", l.Log)
+
 		case e, ok := <-errC:
 			if !ok {
 				errC = nil
 				continue
 			}
+
 			lw.fmt.Error(s.Err, "%s\n", e)
 		}
 	}
+
+	return nil
 }

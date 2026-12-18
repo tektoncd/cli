@@ -44,6 +44,10 @@ Show TaskRuns logs
     lists number of TaskRuns
 
 .PP
+\fB\-o\fP, \fB\-\-output\fP=""
+    Output format. One of: json
+
+.PP
 \fB\-\-prefix\fP[=true]
     prefix each log line with the log source (step name)
 
@@ -107,6 +111,18 @@ Show the logs of TaskRun named 'microservice\-1' for step 'build' only from name
 
 .nf
 tkn tr logs microservice\-1 \-s build \-n bar
+
+.fi
+.RE
+
+.PP
+Show the logs of TaskRun named 'foo' in JSON format:
+
+.PP
+.RS
+
+.nf
+tkn tr logs foo \-o json
 
 .fi
 .RE
