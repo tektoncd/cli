@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/tektoncd/cli/pkg/cli"
+	"github.com/tektoncd/cli/pkg/exitcode"
 	"github.com/tektoncd/cli/pkg/options"
 	"github.com/tektoncd/cli/pkg/pods/fake"
 	"github.com/tektoncd/cli/pkg/pods/stream"
@@ -140,6 +141,36 @@ func TestLog_invalid_limit(t *testing.T) {
 
 	expected := "limit was " + limit + " but must be a positive number"
 	test.AssertOutput(t, expected, err.Error())
+}
+
+func TestRun_JSONWithoutPipelineRunName(t *testing.T) {
+	err := Run(&options.LogOptions{
+		Limit:  defaultLimit,
+		Output: "json",
+	})
+
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+
+	if got := exitcode.CodeFrom(err); got != exitcode.InvalidInput {
+		t.Errorf("CodeFrom(err) = %d, want %d (%v)", got, exitcode.InvalidInput, err)
+	}
+
+	test.AssertOutput(t, "JSON output requires a PipelineRun name or --last", err.Error())
+}
+
+func TestRun_UnsupportedOutputWithPipelineRunName(t *testing.T) {
+	err := Run(&options.LogOptions{
+		PipelineRunName: "pipelinerun",
+		Limit:           defaultLimit,
+		Output:          "yaml",
+	})
+
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	test.AssertOutput(t, `unsupported output format "yaml"; supported formats: json`, err.Error())
 }
 
 func TestLog_no_pipelinerun_argument_v1beta1(t *testing.T) {
@@ -738,6 +769,7 @@ func TestPipelinerunLogs_v1beta1(t *testing.T) {
 		allSteps     bool
 		tasks        []string
 		expectedLogs []string
+		output       string
 		prefixing    bool
 	}{
 		{
@@ -761,6 +793,16 @@ func TestPipelinerunLogs_v1beta1(t *testing.T) {
 				"Build successful\n",
 			},
 		}, {
+			name:   "JSON output",
+			output: "json",
+			expectedLogs: []string{
+				`{"task":"output-task","step":"writefile-step","message":"written a file"}`,
+				`{"task":"output-task","step":"nop","message":"Build successful"}`,
+				`{"task":"read-task","step":"readfile-step","message":"able to read a file"}`,
+				`{"task":"read-task","step":"nop","message":"Build successful"}`,
+			},
+		},
+		{
 			name:      "for task1 only",
 			allSteps:  false,
 			prefixing: true,
@@ -799,6 +841,7 @@ func TestPipelinerunLogs_v1beta1(t *testing.T) {
 				t.Errorf("unable to create dynamic client: %v", err)
 			}
 			prlo := logOptsv1beta1(prName, ns, cs, dc, fake.Streamer(fakeLogs), s.allSteps, false, s.prefixing, s.tasks...)
+			prlo.Output = s.output
 			output, _ := fetchLogs(prlo)
 
 			expected := strings.Join(s.expectedLogs, "\n") + "\n"
@@ -1080,6 +1123,7 @@ func TestPipelinerunLogs(t *testing.T) {
 		tasks        []string
 		expectedLogs []string
 		prefixing    bool
+		output       string
 	}{
 		{
 			name:      "for all tasks",
@@ -1140,6 +1184,7 @@ func TestPipelinerunLogs(t *testing.T) {
 				t.Errorf("unable to create dynamic client: %v", err)
 			}
 			prlo := logOpts(prName, ns, cs, dc, fake.Streamer(fakeLogs), s.allSteps, false, s.prefixing, s.tasks...)
+			prlo.Output = s.output
 			output, _ := fetchLogs(prlo)
 
 			expected := strings.Join(s.expectedLogs, "\n") + "\n"
@@ -2801,6 +2846,20 @@ func TestLogs_nologs(t *testing.T) {
 		t.Errorf("Unexpected error: %v", err)
 	}
 	test.AssertOutput(t, "Pipeline still running ...\nPipelineRun is still running: Running\n", output)
+
+	jsonPRLO := logOpts(prName, ns, cs, dc, fake.Streamer([]fake.Log{}), false, false, true)
+	jsonPRLO.Output = "json"
+
+	stdout, stderr, err := fetchLogsWithStreams(jsonPRLO)
+	if err != nil {
+		t.Errorf("Unexpected error: %v", err)
+	}
+
+	test.AssertOutput(t, "", stderr)
+
+	if stdout != "" {
+		t.Errorf("Expected empty stdout for PipelineRun with no logs, got: %q", stdout)
+	}
 }
 
 func TestLog_run_failed_with_and_without_follow_v1beta1(t *testing.T) {
@@ -3431,6 +3490,54 @@ func TestLog_pipelinerun_status_done(t *testing.T) {
 		t.Errorf("Timed out")
 	}
 	test.AssertOutput(t, "", output)
+}
+
+func TestAskRunName_NoPipelineRuns_JSON(t *testing.T) {
+	ns := []*corev1.Namespace{
+		{
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "ns",
+			},
+		},
+	}
+
+	cs, _ := test.SeedTestData(t, pipelinetest.Data{Namespaces: ns})
+	cs.Pipeline.Resources = cb.APIResourceList(version, []string{"pipelinerun"})
+
+	tdc := testDynamic.Options{}
+	dc, err := tdc.Client()
+	if err != nil {
+		t.Fatalf("unable to create dynamic client: %v", err)
+	}
+
+	p := test.Params{
+		Kube:    cs.Kube,
+		Tekton:  cs.Pipeline,
+		Dynamic: dc,
+	}
+	p.SetNamespace("ns")
+
+	stdout := new(bytes.Buffer)
+	stderr := new(bytes.Buffer)
+
+	opts := options.LogOptions{
+		Params: &p,
+		Limit:  defaultLimit,
+		Output: "json",
+		Stream: &cli.Stream{
+			Out: stdout,
+			Err: stderr,
+		},
+	}
+
+	err = askRunName(&opts)
+	if err == nil {
+		t.Fatal("expected error, got nil")
+	}
+
+	test.AssertOutput(t, "No PipelineRuns found", err.Error())
+	test.AssertOutput(t, "", stdout.String())
+	test.AssertOutput(t, "", stderr.String())
 }
 
 func TestLog_pipelinerun_last_v1beta1(t *testing.T) {
@@ -5143,6 +5250,19 @@ func fetchLogs(lo *options.LogOptions) (string, error) {
 	lo.Stream = &cli.Stream{Out: out, Err: out}
 	err := Run(lo)
 	return out.String(), err
+}
+
+func fetchLogsWithStreams(lo *options.LogOptions) (string, string, error) {
+	stdout := new(bytes.Buffer)
+	stderr := new(bytes.Buffer)
+
+	lo.Stream = &cli.Stream{
+		Out: stdout,
+		Err: stderr,
+	}
+
+	err := Run(lo)
+	return stdout.String(), stderr.String(), err
 }
 
 // skippedTerminationMessage is what tekton writes for a step it gave up on

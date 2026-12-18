@@ -14,11 +14,16 @@ Show the logs of a PipelineRun
 
 ### Examples
 
-Show the logs of PipelineRun named 'foo' from namespace 'bar':
+
+Show the logs of PipelineRun named 'foo' from the namespace 'bar':
 
     tkn pipelinerun logs foo -n bar
 
-Show the logs of PipelineRun named 'microservice-1' for Task 'build' only from namespace 'bar':
+Show the live logs of PipelineRun named 'foo' from namespace 'bar':
+
+    tkn pipelinerun logs -f foo -n bar
+
+Show the logs of PipelineRun named 'microservice-1' for task 'build' only from namespace 'bar':
 
     tkn pr logs microservice-1 -t build -n bar
 
@@ -29,7 +34,11 @@ Show the logs of PipelineRun named 'microservice-1' for all Tasks and steps (inc
 Show the logs of PipelineRun named 'microservice-1' for failed Tasks and steps only from namespace 'bar':
 
     tkn pr logs microservice-1 --log-failed -n bar
-   
+
+Show the logs of PipelineRun named 'foo' in JSON format:
+
+    tkn pr logs foo -o json
+
 
 ### Options
 
@@ -43,6 +52,7 @@ Show the logs of PipelineRun named 'microservice-1' for failed Tasks and steps o
       --limit int                     lists number of PipelineRuns (default 5)
       --log-failed                    show logs for failed tasks and steps only
       --long                          show logs with task display name (display name and step name)
+  -o, --output string                 Output format. One of: json
       --prefix                        prefix each log line with the log source (task name and step name) (default true)
   -t, --task strings                  show logs for mentioned Tasks only
       --timestamps                    show logs with timestamp

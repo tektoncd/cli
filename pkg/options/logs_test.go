@@ -25,7 +25,6 @@ import (
 )
 
 func TestLogOptions_ValidateOpts(t *testing.T) {
-
 	testParams := []struct {
 		name      string
 		limit     int
@@ -33,16 +32,20 @@ func TestLogOptions_ValidateOpts(t *testing.T) {
 		want      string
 	}{
 		{
-			name:      "valid limit",
-			limit:     1,
-			wantError: false,
-			want:      "",
+			name:  "valid limit",
+			limit: 1,
 		},
 		{
 			name:      "invalid limit",
 			limit:     0,
 			wantError: true,
 			want:      "limit was 0 but must be a positive number",
+		},
+		{
+			name:      "negative limit",
+			limit:     -1,
+			wantError: true,
+			want:      "limit was -1 but must be a positive number",
 		},
 	}
 
@@ -54,16 +57,15 @@ func TestLogOptions_ValidateOpts(t *testing.T) {
 			err := opts.ValidateOpts()
 			if tp.wantError {
 				if err == nil {
-					t.Errorf("Error expected here")
+					t.Fatal("expected an error")
 				}
 				test.AssertOutput(t, tp.want, err.Error())
 			} else if err != nil {
-				t.Errorf("unexpected Error")
+				t.Errorf("unexpected error: %v", err)
 			}
 		})
 	}
 }
-
 func TestLogOptions_Ask(t *testing.T) {
 
 	options := []string{
