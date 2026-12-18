@@ -37,9 +37,9 @@ The steps below are meant to be followed in order. Some steps can be done in a d
 
 - Verify that the release artifacts include cryptographic signatures:
   - `checksums.txt` - SHA256 checksums of all release artifacts
-  - `checksums.txt.sig` - Cosign signature
-  - `checksums.txt.pem` - Signing certificate
-  
+  - `checksums.txt.bundle` - Sigstore bundle with the cosign signature,
+    signing certificate and transparency log entry
+
   Users can verify the authenticity of the release using the instructions in
   [docs/VERIFYING_RELEASES.md](docs/VERIFYING_RELEASES.md).
 

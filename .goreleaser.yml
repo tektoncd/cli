@@ -35,12 +35,14 @@ signs:
   - cmd: cosign
     artifacts: checksum
     output: true
+    # cosign v3 dropped --output-signature/--output-certificate; a single
+    # Sigstore bundle now carries both the signature and the certificate.
+    signature: "${artifact}.bundle"
     args:
       - "sign-blob"
-      - "--output-signature=${signature}"
-      - "--output-certificate=${certificate}"
-      - "${artifact}"
+      - "--bundle=${signature}"
       - "--yes"
+      - "${artifact}"
 snapshot:
   version_template: "{{ .Tag }}-next"
 changelog:

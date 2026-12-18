@@ -209,9 +209,13 @@ If the output above is shown, run kubectl-tkn to see the list of available tkn c
 
 ## Verifying Release Signatures
 
-Tekton CLI releases are cryptographically signed using [Sigstore](https://www.sigstore.dev/) cosign for supply chain security. Each release includes signature files that allow you to verify the authenticity and integrity of the downloaded artifacts.
+Tekton CLI releases are cryptographically signed using [Sigstore](https://www.sigstore.dev/) cosign for supply chain security. Signed releases ship a `checksums.txt.bundle` alongside `checksums.txt`, which lets you verify the authenticity and integrity of the downloaded artifacts.
 
-To verify a release:
+Signing is not live yet: releases up to and including `v0.47.1` carry no
+`checksums.txt.bundle`, and the signer identity is still being settled in
+[#3297](https://github.com/tektoncd/cli/issues/3297).
+
+To verify a signed release:
 
 ```shell
 # Install cosign
@@ -219,17 +223,15 @@ brew install cosign  # macOS
 # or download from https://github.com/sigstore/cosign/releases
 
 # Download release files
-VERSION=v0.46.0
+VERSION=v0.x.x  # a release that ships checksums.txt.bundle
 wget https://github.com/tektoncd/cli/releases/download/${VERSION}/checksums.txt
-wget https://github.com/tektoncd/cli/releases/download/${VERSION}/checksums.txt.sig
-wget https://github.com/tektoncd/cli/releases/download/${VERSION}/checksums.txt.pem
+wget https://github.com/tektoncd/cli/releases/download/${VERSION}/checksums.txt.bundle
 
-# Verify the signature
+# Verify the signature against the release signer's exact identity
 cosign verify-blob \
-  --signature checksums.txt.sig \
-  --certificate checksums.txt.pem \
-  --certificate-identity-regexp="^https://github.com/tektoncd/cli" \
-  --certificate-oidc-issuer="https://token.actions.githubusercontent.com" \
+  --bundle checksums.txt.bundle \
+  --certificate-identity="<RELEASE_SIGNER_IDENTITY>" \
+  --certificate-oidc-issuer="<RELEASE_OIDC_ISSUER>" \
   checksums.txt
 ```
 

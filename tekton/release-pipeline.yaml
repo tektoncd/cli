@@ -112,7 +112,16 @@ spec:
         workspaces:
           - name: source
         steps:
+          # TODO(#3297): keyless signing needs a Fulcio-trusted workload
+          # identity. cosign picks up an ambient OIDC token from
+          # /var/run/sigstore/cosign/oidc-token (its "filesystem" provider),
+          # so a projected service account token with the `sigstore` audience
+          # must be mounted here and the cluster issuer registered with
+          # Fulcio. Without it cosign falls back to an interactive browser
+          # flow and the unattended release will hang.
           - name: release-with-cosign
+            # The image already bundles cosign, so the release step never
+            # fetches a binary while holding GITHUB_TOKEN.
             image: goreleaser/goreleaser:v2.18.0
             workingDir: $(workspaces.source.path)
             env:
@@ -121,17 +130,9 @@ spec:
                   secretKeyRef:
                     name: $(params.github-token-secret)
                     key: $(params.github-token-secret-key)
-              - name: COSIGN_EXPERIMENTAL
-                value: "1"
             script: |
               #!/bin/sh
               set -ex
-              # Install cosign for keyless signing
-              echo "Installing cosign..."
-              wget -q -O /tmp/cosign https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign-linux-amd64
-              chmod +x /tmp/cosign
-              mv /tmp/cosign /usr/local/bin/cosign
+              git config --global --add safe.directory $(workspaces.source.path)
               cosign version
-              # Run goreleaser with cosign available
-              echo "Running goreleaser..."
               goreleaser release --clean --timeout=60m
