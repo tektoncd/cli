@@ -112,6 +112,11 @@ func TestExecuteJSONLogsKeepsRuntimeDiagnosticsOnRootStderr(t *testing.T) {
 					stderr.String(),
 				)
 			}
+			for _, line := range strings.Split(strings.TrimSpace(stderr.String()), "\n") {
+				if line != "" && !json.Valid([]byte(line)) {
+					t.Errorf("stderr diagnostic is not JSON: %q", line)
+				}
+			}
 
 			if strings.Contains(stdout.String(), tc.expectedDiagnostic) {
 				t.Fatalf(
