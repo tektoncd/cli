@@ -40,8 +40,13 @@ The steps below are meant to be followed in order. Some steps can be done in a d
   - `checksums.txt.bundle` - Sigstore bundle with the cosign signature,
     signing certificate and transparency log entry
 
-  Users can verify the authenticity of the release using the instructions in
-  [docs/VERIFYING_RELEASES.md](docs/VERIFYING_RELEASES.md).
+  The release task only signs when an ambient Sigstore OIDC token is mounted at
+  `/var/run/sigstore/cosign/oidc-token`; otherwise it runs goreleaser with
+  `--skip=sign` and the release carries no `checksums.txt.bundle`. See
+  TODO(#3297) in [tekton/release-pipeline.yaml](tekton/release-pipeline.yaml).
+
+  Users can verify the authenticity of a signed release using the instructions
+  in [docs/VERIFYING_RELEASES.md](docs/VERIFYING_RELEASES.md).
 
 - When it's released, you can build the rpm package according to this
   [README](tekton/rpmbuild/README.md). Make sure you have done the prerequisite to be
