@@ -144,6 +144,8 @@ func TestWantsJSONError(t *testing.T) {
 		{"non-empty default retained", "table", []string{"list", "--limit=abc"}, false},
 		{"last output wins", "", []string{"list", "--output", "yaml", "--output", "json"}, true},
 		{"yaml not json", "", []string{"list", "--output", "yaml"}, false},
+		{"flag set to ndjson", "", []string{"list", "--output", "ndjson"}, true},
+		{"uppercase ndjson", "", []string{"list", "--output", "NDJSON"}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

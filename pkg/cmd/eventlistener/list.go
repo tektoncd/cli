@@ -36,6 +36,7 @@ const (
 type listOptions struct {
 	AllNamespaces bool
 	NoHeaders     bool
+	Fields        []string
 }
 
 func listCommand(p cli.Params) *cobra.Command {
@@ -68,6 +69,11 @@ List EventListeners as a YAML array:
 		},
 		Example: eg,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			output, err := formatted.ResolveListOutput(cmd, opts.Fields)
+			if err != nil {
+				return err
+			}
+
 			cs, err := p.Clients()
 			if err != nil {
 				return err
@@ -86,20 +92,20 @@ List EventListeners as a YAML array:
 				return fmt.Errorf("failed to list EventListeners from %s namespace: %w", namespace, err)
 			}
 
-			output, err := cmd.LocalFlags().GetString("output")
-			if err != nil {
-				return errors.New(`output option not set properly \n`)
-			}
-
 			stream := &cli.Stream{
 				Out: cmd.OutOrStdout(),
 				Err: cmd.OutOrStderr(),
 			}
 
-			if output != "" {
+			switch {
+			case output == "ndjson":
+				return formatted.PrintNDJSON(stream.Out, els, opts.Fields, f.JSONYamlPrintFlags.ShowManagedFields)
+			case output == "json" && len(opts.Fields) > 0:
+				return formatted.PrintJSON(stream.Out, els, opts.Fields, f.JSONYamlPrintFlags.ShowManagedFields)
+			case output != "":
 				p, err := f.ToPrinter()
 				if err != nil {
-					return err
+					return formatted.WrapPrinterError(err)
 				}
 				return p.PrintObj(els, stream.Out)
 			}
@@ -112,8 +118,10 @@ List EventListeners as a YAML array:
 	}
 
 	f.AddFlags(c)
+	formatted.SetListFlagUsage(c)
 	c.Flags().BoolVarP(&opts.AllNamespaces, "all-namespaces", "A", opts.AllNamespaces, "list EventListeners from all namespaces")
 	c.Flags().BoolVar(&opts.NoHeaders, "no-headers", opts.NoHeaders, "do not print column headers with output (default print column headers with output)")
+	c.Flags().StringSliceVar(&opts.Fields, "fields", opts.Fields, formatted.FieldsFlagUsage)
 	return c
 }
 

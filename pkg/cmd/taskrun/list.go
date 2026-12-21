@@ -57,6 +57,7 @@ type ListOptions struct {
 	Reverse       bool
 	AllNamespaces bool
 	NoHeaders     bool
+	Fields        []string
 }
 
 func listCommand(p cli.Params) *cobra.Command {
@@ -78,6 +79,14 @@ List TaskRuns as a JSON array:
 List TaskRuns as a YAML array:
 
     tkn taskrun list -o yaml
+
+List TaskRuns with specific fields only:
+
+    tkn taskrun list --fields metadata.name,status.startTime,status.completionTime -o json
+
+List TaskRuns as NDJSON with selected fields:
+
+    tkn taskrun list --fields metadata.name,status.conditions.0.reason -o ndjson
 `
 
 	c := &cobra.Command{
@@ -98,6 +107,11 @@ List TaskRuns as a YAML array:
 				return exitcode.New(exitcode.InvalidInput, "limit was %d but must be a positive number", opts.Limit)
 			}
 
+			output, err := formatted.ResolveListOutput(cmd, opts.Fields)
+			if err != nil {
+				return err
+			}
+
 			trs, err := list(p, task, opts.Limit, opts.LabelSelector, opts.AllNamespaces)
 			if err != nil {
 				return fmt.Errorf("failed to list TaskRuns from namespace %s: %w", p.Namespace(), err)
@@ -106,12 +120,12 @@ List TaskRuns as a YAML array:
 			if trs != nil && opts.Reverse {
 				reverse(trs)
 			}
-
-			output, err := cmd.LocalFlags().GetString("output")
-			if err != nil {
-				return fmt.Errorf("output option not set properly: %v", err)
-			}
-			if output == "name" && trs != nil {
+			switch {
+			case output == "ndjson" && trs != nil:
+				return formatted.PrintNDJSON(cmd.OutOrStdout(), trs, opts.Fields, f.JSONYamlPrintFlags.ShowManagedFields)
+			case output == "json" && len(opts.Fields) > 0 && trs != nil:
+				return formatted.PrintJSON(cmd.OutOrStdout(), trs, opts.Fields, f.JSONYamlPrintFlags.ShowManagedFields)
+			case output == "name" && trs != nil:
 				w := cmd.OutOrStdout()
 				for _, tr := range trs.Items {
 					_, err := fmt.Fprintf(w, "taskrun.tekton.dev/%s\n", tr.Name)
@@ -120,10 +134,10 @@ List TaskRuns as a YAML array:
 					}
 				}
 				return nil
-			} else if output != "" && trs != nil {
+			case output != "" && trs != nil:
 				p, err := f.ToPrinter()
 				if err != nil {
-					return err
+					return formatted.WrapPrinterError(err)
 				}
 				return p.PrintObj(trs, cmd.OutOrStdout())
 			}
@@ -147,11 +161,13 @@ List TaskRuns as a YAML array:
 	}
 
 	f.AddFlags(c)
+	formatted.SetListFlagUsage(c)
 	c.Flags().IntVarP(&opts.Limit, "limit", "", 0, "Limits the number of TaskRuns. If the limit value is 0 returns all")
 	c.Flags().StringVarP(&opts.LabelSelector, "label", "", opts.LabelSelector, "A selector (label query) to filter on, supports '=', '==', and '!='")
 	c.Flags().BoolVarP(&opts.Reverse, "reverse", "", opts.Reverse, "list TaskRuns in reverse order")
 	c.Flags().BoolVarP(&opts.AllNamespaces, "all-namespaces", "A", opts.AllNamespaces, "list TaskRuns from all namespaces")
 	c.Flags().BoolVarP(&opts.NoHeaders, "no-headers", "", opts.NoHeaders, "do not print column headers with output (default print column headers with output)")
+	c.Flags().StringSliceVar(&opts.Fields, "fields", opts.Fields, formatted.FieldsFlagUsage)
 	return c
 }
 

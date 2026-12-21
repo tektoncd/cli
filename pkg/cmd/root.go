@@ -200,9 +200,16 @@ func suppressWarnings(cmd *cobra.Command) {
 }
 
 // wantsJSONError reports whether the resolved --output value selects the JSON
-// error format.
+// error format. Both json and ndjson are machine-readable formats, so errors
+// for either are rendered as the same structured JSON on stderr rather than
+// plain text.
 func wantsJSONError(cmd *cobra.Command, args []string) bool {
-	return formatted.NormalizeOutput(resolveOutputFlag(cmd, args)) == formatted.OutputJSON
+	switch formatted.NormalizeOutput(resolveOutputFlag(cmd, args)) {
+	case formatted.OutputJSON, formatted.OutputNDJSON:
+		return true
+	default:
+		return false
+	}
 }
 
 // resolveOutputFlag returns the effective --output value.  The raw command line
