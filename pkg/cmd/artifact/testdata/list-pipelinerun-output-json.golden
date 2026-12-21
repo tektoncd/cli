@@ -1,0 +1,41 @@
+*Warning*: This is an experimental command, its usage and behavior can change in the next release(s)
+[
+    {
+        "name": "source",
+        "type": "content",
+        "task": "git-clone",
+        "sizeBytes": 115712,
+        "mediaType": "application/json",
+        "location": "oci://registry.local/source@sha256:def456"
+    },
+    {
+        "name": "built-image",
+        "type": "reference",
+        "task": "build-image",
+        "subject": true,
+        "digest": "sha256:abc123",
+        "uri": "gcr.io/foo/bar@sha256:abc123",
+        "location": "gcr.io/foo/bar@sha256:abc123"
+    },
+    {
+        "name": "images",
+        "type": "content",
+        "task": "build-image",
+        "sizeBytes": 256,
+        "mediaType": "application/json"
+    },
+    {
+        "name": "test-results",
+        "type": "content",
+        "task": "run-tests",
+        "sizeBytes": 4301,
+        "mediaType": "application/xml"
+    },
+    {
+        "name": "coverage",
+        "type": "content",
+        "task": "run-tests",
+        "sizeBytes": 1126,
+        "mediaType": "text/plain"
+    }
+]

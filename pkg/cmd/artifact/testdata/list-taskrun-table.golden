@@ -1,0 +1,3 @@
+*Warning*: This is an experimental command, its usage and behavior can change in the next release(s)
+NAME     TYPE      TASK                             SUBJECT   SIZE     MEDIA TYPE         LOCATION
+source   content   build-and-test-pb4n4-git-clone   -         113 KB   application/json   oci://registry.local/source@sha256:def456

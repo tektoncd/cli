@@ -63,10 +63,12 @@ func (p *failingParams) Clients(_ ...*rest.Config) (*cli.Clients, error) {
 }
 
 // TestArtifactCommandWithoutKubernetesClients is a regression test: the
-// artifact group and its subcommands are help-only stubs, so they must not
-// require client initialization — `tkn artifact` prints its help even on a
-// machine without a kubeconfig (the "kubernetes": "false" annotation skips
-// the pre-run's p.Clients() call, mirroring the bundle precedent).
+// artifact group and its still-stubbed subcommands must not require client
+// initialization — `tkn artifact` prints its help even on a machine without
+// a kubeconfig (the "kubernetes": "false" annotation skips the pre-run's
+// p.Clients() call, mirroring the bundle precedent). `list` is implemented
+// against the cluster now, so it is covered separately below instead of in
+// this loop.
 func TestArtifactCommandWithoutKubernetesClients(t *testing.T) {
 	p := &failingParams{Params: &test.Params{}}
 	root := cmd.Root(p)
@@ -75,10 +77,22 @@ func TestArtifactCommandWithoutKubernetesClients(t *testing.T) {
 	assert.NilError(t, err)
 	golden.Assert(t, out, "artifact-command.golden")
 
-	for _, sub := range []string{"list", "describe", "download", "tree"} {
+	for _, sub := range []string{"describe", "download", "tree"} {
 		out, err := test.ExecuteCommand(root, "artifact", sub)
 		assert.NilError(t, err)
 		assert.Assert(t, strings.Contains(out, "Usage:"),
 			"stub %q did not print help: %q", sub, out)
 	}
+}
+
+// TestArtifactListRequiresKubernetesClients is the counterpart regression
+// test for `list`: unlike the remaining stubs, it is implemented against
+// the cluster, so it must surface a client-initialization failure instead
+// of silently falling back to help output.
+func TestArtifactListRequiresKubernetesClients(t *testing.T) {
+	p := &failingParams{Params: &test.Params{}}
+	root := cmd.Root(p)
+
+	_, err := test.ExecuteCommand(root, "artifact", "list", "--taskrun", "foo")
+	assert.ErrorContains(t, err, "kubernetes client initialization failed")
 }

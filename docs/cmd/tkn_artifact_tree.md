@@ -21,7 +21,8 @@ Show artifact dependency tree across pipeline tasks
 ### Options inherited from parent commands
 
 ```
-  -C, --no-color   disable coloring (default: false)
+  -n, --namespace string   namespace to use (default: from $KUBECONFIG)
+  -C, --no-color           disable coloring (default: false)
 ```
 
 ### SEE ALSO

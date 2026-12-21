@@ -17,8 +17,9 @@ Manage Tekton Artifacts
 ### Options
 
 ```
-  -h, --help       help for artifact
-  -C, --no-color   disable coloring (default: false)
+  -h, --help               help for artifact
+  -n, --namespace string   namespace to use (default: from $KUBECONFIG)
+  -C, --no-color           disable coloring (default: false)
 ```
 
 ### SEE ALSO

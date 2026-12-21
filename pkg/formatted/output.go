@@ -28,6 +28,9 @@ const (
 	OutputJSON = "json"
 	// OutputYAML is the YAML output format.
 	OutputYAML = "yaml"
+	// OutputNDJSON is the newline-delimited JSON output format: one compact
+	// JSON object per line, one line per list item.
+	OutputNDJSON = "ndjson"
 	// OutputFlagUsage is the shared --output flag help text for json/yaml commands.
 	OutputFlagUsage = "Output format. One of: json|yaml"
 	// DeleteOutputFlagUsage is --output help for delete commands that skip confirmation.
@@ -90,6 +93,18 @@ func IsStructured(format string) bool {
 	default:
 		return false
 	}
+}
+
+// PrintNDJSON writes items to w as newline-delimited JSON: one compact JSON
+// object per line, in order.
+func PrintNDJSON[T any](w io.Writer, items []T) error {
+	enc := json.NewEncoder(w)
+	for _, item := range items {
+		if err := enc.Encode(item); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // PrintStructuredOutput writes obj to w as pretty-printed JSON or YAML.

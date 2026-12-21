@@ -52,7 +52,6 @@ func Command(p cli.Params) *cobra.Command {
 	flags.AddTektonOptions(cmd)
 	_ = cmd.PersistentFlags().MarkHidden("context")
 	_ = cmd.PersistentFlags().MarkHidden("kubeconfig")
-	_ = cmd.PersistentFlags().MarkHidden("namespace")
 	cmd.AddCommand(
 		listCommand(p),
 		describeCommand(p),
