@@ -16,9 +16,11 @@ name: Patch Release
         required: false
         type: boolean
         default: true
-  schedule:
-    # Weekly on Thursday at 10:00 UTC
-    - cron: "0 10 * * 4"
+  # Temporarily disabled: automatic weekly patch-release scanning.
+  # Re-enable by uncommenting the schedule trigger below.
+  # schedule:
+  #   # Weekly on Thursday at 10:00 UTC
+  #   - cron: "0 10 * * 4"
 
 permissions: {}
 
