@@ -56,6 +56,10 @@ Show the logs of a PipelineRun
     show logs with task display name (display name and step name)
 
 .PP
+\fB\-o\fP, \fB\-\-output\fP=""
+    Output format. One of: json
+
+.PP
 \fB\-\-prefix\fP[=true]
     prefix each log line with the log source (task name and step name)
 
@@ -88,7 +92,7 @@ Show the logs of a PipelineRun
 
 .SH EXAMPLE
 .PP
-Show the logs of PipelineRun named 'foo' from namespace 'bar':
+Show the logs of PipelineRun named 'foo' from the namespace 'bar':
 
 .PP
 .RS
@@ -100,7 +104,19 @@ tkn pipelinerun logs foo \-n bar
 .RE
 
 .PP
-Show the logs of PipelineRun named 'microservice\-1' for Task 'build' only from namespace 'bar':
+Show the live logs of PipelineRun named 'foo' from namespace 'bar':
+
+.PP
+.RS
+
+.nf
+tkn pipelinerun logs \-f foo \-n bar
+
+.fi
+.RE
+
+.PP
+Show the logs of PipelineRun named 'microservice\-1' for task 'build' only from namespace 'bar':
 
 .PP
 .RS
@@ -131,6 +147,18 @@ Show the logs of PipelineRun named 'microservice\-1' for failed Tasks and steps 
 
 .nf
 tkn pr logs microservice\-1 \-\-log\-failed \-n bar
+
+.fi
+.RE
+
+.PP
+Show the logs of PipelineRun named 'foo' in JSON format:
+
+.PP
+.RS
+
+.nf
+tkn pr logs foo \-o json
 
 .fi
 .RE

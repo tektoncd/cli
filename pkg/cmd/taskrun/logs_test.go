@@ -22,6 +22,7 @@ import (
 
 	"github.com/jonboulle/clockwork"
 	"github.com/tektoncd/cli/pkg/cli"
+	"github.com/tektoncd/cli/pkg/exitcode"
 	"github.com/tektoncd/cli/pkg/log"
 	"github.com/tektoncd/cli/pkg/options"
 	"github.com/tektoncd/cli/pkg/pods/fake"
@@ -546,6 +547,36 @@ func TestLog_invalid_limit(t *testing.T) {
 	test.AssertOutput(t, expected, err.Error())
 }
 
+func TestRun_JSONWithoutTaskRunName(t *testing.T) {
+	err := Run(&options.LogOptions{
+		Limit:  defaultLimit,
+		Output: "json",
+	})
+
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+
+	if got := exitcode.CodeFrom(err); got != exitcode.InvalidInput {
+		t.Errorf("CodeFrom(err) = %d, want %d (%v)", got, exitcode.InvalidInput, err)
+	}
+
+	test.AssertOutput(t, "JSON output requires a TaskRun name or --last", err.Error())
+}
+
+func TestRun_UnsupportedOutputWithTaskRunName(t *testing.T) {
+	err := Run(&options.LogOptions{
+		TaskrunName: "taskrun",
+		Limit:       defaultLimit,
+		Output:      "yaml",
+	})
+
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	test.AssertOutput(t, `unsupported output format "yaml"; supported formats: json`, err.Error())
+}
+
 func TestLog_taskrun_logs_v1beta1(t *testing.T) {
 	var (
 		ns          = "namespace"
@@ -798,6 +829,20 @@ func TestLog_taskrun_logs(t *testing.T) {
 		"Build successful\n",
 	}
 	expected = strings.Join(expectedLogs, "\n") + "\n"
+
+	test.AssertOutput(t, expected, output)
+
+	// JSON output
+	trlo = logopts(trName, ns, cs, fake.Streamer(logs), false, false, true, []string{}, dc)
+	trlo.Output = "json"
+
+	output, err = fetchLogs(trlo)
+	if err != nil {
+		t.Fatalf("fetchLogs() error = %v", err)
+	}
+
+	expected = "{\"task\":\"output-task\",\"step\":\"writefile-step\",\"message\":\"wrote a file\"}\n" +
+		"{\"task\":\"output-task\",\"step\":\"nop\",\"message\":\"Build successful\"}\n"
 
 	test.AssertOutput(t, expected, output)
 }
