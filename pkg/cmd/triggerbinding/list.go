@@ -35,6 +35,7 @@ const (
 type listOptions struct {
 	AllNamespaces bool
 	NoHeaders     bool
+	Fields        []string
 }
 
 func listCommand(p cli.Params) *cobra.Command {
@@ -67,6 +68,11 @@ List TriggerBindings as a YAML array:
 		},
 		Example: eg,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			output, err := formatted.ResolveListOutput(cmd, opts.Fields)
+			if err != nil {
+				return err
+			}
+
 			cs, err := p.Clients()
 			if err != nil {
 				return err
@@ -85,17 +91,17 @@ List TriggerBindings as a YAML array:
 				return fmt.Errorf("failed to list TriggerBindings from %s namespace: %w", namespace, err)
 			}
 
-			output, err := cmd.LocalFlags().GetString("output")
-			if err != nil {
-				return errors.New("output option not set properly")
-			}
-
 			stream := &cli.Stream{
 				Out: cmd.OutOrStdout(),
 				Err: cmd.OutOrStderr(),
 			}
 
-			if output == "name" && tbs != nil {
+			switch {
+			case output == "ndjson" && tbs != nil:
+				return formatted.PrintNDJSON(stream.Out, tbs, opts.Fields, f.JSONYamlPrintFlags.ShowManagedFields)
+			case output == "json" && len(opts.Fields) > 0 && tbs != nil:
+				return formatted.PrintJSON(stream.Out, tbs, opts.Fields, f.JSONYamlPrintFlags.ShowManagedFields)
+			case output == "name" && tbs != nil:
 				w := cmd.OutOrStdout()
 				for _, pr := range tbs.Items {
 					_, err := fmt.Fprintf(w, "triggerbinding.triggers.tekton.dev/%s\n", pr.Name)
@@ -104,10 +110,10 @@ List TriggerBindings as a YAML array:
 					}
 				}
 				return nil
-			} else if output != "" {
+			case output != "":
 				p, err := f.ToPrinter()
 				if err != nil {
-					return err
+					return formatted.WrapPrinterError(err)
 				}
 				return p.PrintObj(tbs, stream.Out)
 			}
@@ -121,8 +127,10 @@ List TriggerBindings as a YAML array:
 	}
 
 	f.AddFlags(c)
+	formatted.SetListFlagUsage(c)
 	c.Flags().BoolVarP(&opts.AllNamespaces, "all-namespaces", "A", opts.AllNamespaces, "list TriggerBindings from all namespaces")
 	c.Flags().BoolVar(&opts.NoHeaders, "no-headers", opts.NoHeaders, "do not print column headers with output (default print column headers with output)")
+	c.Flags().StringSliceVar(&opts.Fields, "fields", opts.Fields, formatted.FieldsFlagUsage)
 	return c
 }
 

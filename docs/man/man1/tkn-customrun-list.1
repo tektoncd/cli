@@ -28,6 +28,10 @@ Lists CustomRuns in a namespace
     If true, ignore any errors in templates when a field or map key is missing in the template. Only applies to golang and jsonpath output formats.
 
 .PP
+\fB\-\-fields\fP=[]
+    Comma\-separated list of fields to include in output (e.g. metadata.name,status.startTime); only used with \-\-output json or \-\-output ndjson. Dots are treated as path separators, so label/annotation keys that contain dots (e.g. app.kubernetes.io/name) cannot be selected.
+
+.PP
 \fB\-h\fP, \fB\-\-help\fP[=false]
     help for list
 
@@ -45,7 +49,7 @@ Lists CustomRuns in a namespace
 
 .PP
 \fB\-o\fP, \fB\-\-output\fP=""
-    Output format. One of: (json, yaml, name, go\-template, go\-template\-file, template, templatefile, jsonpath, jsonpath\-as\-json, jsonpath\-file).
+    Output format. One of: (json, yaml, ndjson, name, go\-template, go\-template\-file, template, templatefile, jsonpath, jsonpath\-as\-json, jsonpath\-file).
 
 .PP
 \fB\-\-reverse\fP[=false]
@@ -53,7 +57,7 @@ Lists CustomRuns in a namespace
 
 .PP
 \fB\-\-show\-managed\-fields\fP[=false]
-    If true, keep the managedFields when printing objects in JSON or YAML format.
+    If true, keep the managedFields when printing objects in JSON, YAML, or NDJSON format.
 
 .PP
 \fB\-\-template\fP=""
