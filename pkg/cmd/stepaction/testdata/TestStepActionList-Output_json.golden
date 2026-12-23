@@ -1,0 +1,63 @@
+{
+    "kind": "StepActionList",
+    "apiVersion": "tekton.dev/v1beta1",
+    "metadata": {
+        "resourceVersion": "4"
+    },
+    "items": [
+        {
+            "kind": "StepAction",
+            "apiVersion": "tekton.dev/v1beta1",
+            "metadata": {
+                "name": "git-clone",
+                "namespace": "foo",
+                "creationTimestamp": "2026-01-02T03:04:05Z",
+                "labels": {
+                    "app": "git"
+                }
+            },
+            "spec": {
+                "description": "Clones a repo",
+                "image": "alpine/git",
+                "command": [
+                    "git"
+                ],
+                "args": [
+                    "clone"
+                ],
+                "params": [
+                    {
+                        "name": "url",
+                        "type": "string",
+                        "description": "repo url"
+                    },
+                    {
+                        "name": "revision",
+                        "type": "string",
+                        "description": "git revision",
+                        "default": "main"
+                    }
+                ],
+                "results": [
+                    {
+                        "name": "commit",
+                        "description": "the cloned commit"
+                    }
+                ]
+            }
+        },
+        {
+            "kind": "StepAction",
+            "apiVersion": "tekton.dev/v1beta1",
+            "metadata": {
+                "name": "kaniko",
+                "namespace": "foo",
+                "creationTimestamp": "2026-01-02T03:04:05Z"
+            },
+            "spec": {
+                "description": "Builds an image",
+                "image": "gcr.io/kaniko-project/executor"
+            }
+        }
+    ]
+}
