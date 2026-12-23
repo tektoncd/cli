@@ -16,6 +16,7 @@ package pipelinerun
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -5156,4 +5157,112 @@ func terminated(exitCode int32, message string) corev1.ContainerState {
 			Message:  message,
 		},
 	}
+}
+
+func TestPipelinerunLogs_matrix(t *testing.T) {
+	var (
+		prName   = "matrix-run"
+		ns       = "namespace"
+		taskName = "build"
+		stepName = "compile"
+		start    = test.FakeClock().Now()
+		combos   = []string{"amd64", "arm64", "s390x"}
+	)
+	nsList := []*corev1.Namespace{{ObjectMeta: metav1.ObjectMeta{Name: ns}}}
+
+	succeeded := duckv1.Status{Conditions: duckv1.Conditions{{Status: corev1.ConditionTrue, Type: apis.ConditionSucceeded}}}
+	var (
+		trs   []*v1.TaskRun
+		pods  []*corev1.Pod
+		refs  []v1.ChildStatusReference
+		tasks []fake.Log
+	)
+	for i, arch := range combos {
+		trName := fmt.Sprintf("%s-%s-%d", prName, taskName, i)
+		podName := trName + "-pod"
+		trs = append(trs, &v1.TaskRun{
+			ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: trName},
+			Status: v1.TaskRunStatus{
+				Status: succeeded,
+				TaskRunStatusFields: v1.TaskRunStatusFields{
+					StartTime:      &metav1.Time{Time: start},
+					CompletionTime: &metav1.Time{Time: start.Add(time.Minute)},
+					PodName:        podName,
+					Steps: []v1.StepState{{
+						Name:           stepName,
+						ContainerState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{}},
+					}},
+				},
+			},
+		})
+		pods = append(pods, &corev1.Pod{
+			ObjectMeta: metav1.ObjectMeta{Name: podName, Namespace: ns},
+			Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: stepName, Image: "busybox"}}},
+			Status: corev1.PodStatus{
+				Phase:             corev1.PodSucceeded,
+				ContainerStatuses: []corev1.ContainerStatus{{Name: stepName, Image: "busybox"}},
+			},
+		})
+		refs = append(refs, v1.ChildStatusReference{
+			TypeMeta:         runtime.TypeMeta{APIVersion: "tekton.dev/v1", Kind: "TaskRun"},
+			Name:             trName,
+			PipelineTaskName: taskName,
+			DisplayName:      "build " + arch,
+		})
+		tasks = append(tasks, fake.Task(podName, fake.Step(stepName, "building for "+arch)))
+	}
+
+	prs := []*v1.PipelineRun{{
+		ObjectMeta: metav1.ObjectMeta{Name: prName, Namespace: ns},
+		Spec: v1.PipelineRunSpec{
+			PipelineSpec: &v1.PipelineSpec{
+				Tasks: []v1.PipelineTask{{
+					Name:        taskName,
+					DisplayName: "build $(params.arch)",
+					TaskRef:     &v1.TaskRef{Name: taskName},
+				}},
+			},
+		},
+		Status: v1.PipelineRunStatus{
+			Status:                  succeeded,
+			PipelineRunStatusFields: v1.PipelineRunStatusFields{ChildReferences: refs},
+		},
+	}}
+	fakeLogs := fake.Logs(tasks...)
+
+	run := func(t *testing.T, long bool, tasks ...string) (string, error) {
+		t.Helper()
+		cs, _ := test.SeedTestData(t, pipelinetest.Data{PipelineRuns: prs, TaskRuns: trs, Pods: pods, Namespaces: nsList})
+		cs.Pipeline.Resources = cb.APIResourceList("v1", []string{"task", "taskrun", "pipeline", "pipelinerun"})
+		objs := []runtime.Object{cb.UnstructuredPR(prs[0], "v1")}
+		for _, tr := range trs {
+			objs = append(objs, cb.UnstructuredTR(tr, "v1"))
+		}
+		tdc := testDynamic.Options{}
+		dc, err := tdc.Client(objs...)
+		if err != nil {
+			t.Fatalf("unable to create dynamic client: %v", err)
+		}
+		lo := logOpts(prName, ns, cs, dc, fake.Streamer(fakeLogs), false, false, true, tasks...)
+		lo.Long = long
+		return fetchLogs(lo)
+	}
+
+	t.Run("long uses each run's display name", func(t *testing.T) {
+		out, err := run(t, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected := "[build amd64 : compile] building for amd64\n\n" +
+			"[build arm64 : compile] building for arm64\n\n" +
+			"[build s390x : compile] building for s390x\n\n"
+		test.AssertOutput(t, expected, out)
+	})
+
+	t.Run("unknown task lists the matrix task once", func(t *testing.T) {
+		_, err := run(t, false, "nope")
+		if err == nil || !strings.Contains(err.Error(), "available tasks are: [build]") {
+			t.Errorf("unexpected error: %v", err)
+		}
+	})
 }
