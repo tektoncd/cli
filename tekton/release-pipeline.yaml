@@ -94,8 +94,9 @@ spec:
           workspace: shared-workspace
     - name: release
       runAfter: [build, unit-tests]
-      taskRef:
-        name: goreleaser
+      workspaces:
+        - name: source
+          workspace: shared-workspace
       params:
         - name: package
           value: $(params.package)
@@ -103,10 +104,51 @@ spec:
           value: $(params.github-token-secret)
         - name: github-token-secret-key
           value: $(params.github-token-secret-key)
-        - name: image
-          value: goreleaser/goreleaser:v2.18.0
-        - name: flags
-          value: --timeout=60m
-      workspaces:
-        - name: source
-          workspace: shared-workspace
+      taskSpec:
+        params:
+          - name: package
+          - name: github-token-secret
+          - name: github-token-secret-key
+        workspaces:
+          - name: source
+        steps:
+          # TODO(#3297): keyless signing needs a Fulcio-trusted workload
+          # identity. cosign picks up an ambient OIDC token from
+          # /var/run/sigstore/cosign/oidc-token (its "filesystem" provider),
+          # so a projected service account token with the `sigstore` audience
+          # must be mounted here and the cluster issuer registered with
+          # Fulcio. Until that is in place the release step below skips the
+          # signing stage, so releases keep publishing unsigned instead of
+          # hanging on cosign's interactive browser fallback. Mounting the
+          # token at that path is what turns signing on.
+          - name: release-with-cosign
+            # The image already bundles cosign, so the release step never
+            # fetches a binary while holding GITHUB_TOKEN.
+            image: goreleaser/goreleaser:v2.18.0
+            workingDir: $(workspaces.source.path)
+            env:
+              - name: GOPATH
+                value: /workspace
+              - name: GITHUB_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: $(params.github-token-secret)
+                    key: $(params.github-token-secret-key)
+            script: |
+              #!/bin/sh
+              set -ex
+              git config --global --add safe.directory $(workspaces.source.path)
+              # git-clone checks the revision out as FETCH_HEAD, so fetch the
+              # tags goreleaser needs to resolve the release version.
+              git status
+              git fetch -p --all
+
+              if [ -r /var/run/sigstore/cosign/oidc-token ]; then
+                cosign version
+                goreleaser release --clean --timeout=60m
+              else
+                echo "WARNING: no ambient Sigstore OIDC token at" \
+                  "/var/run/sigstore/cosign/oidc-token; publishing an" \
+                  "unsigned release. See TODO(#3297)." >&2
+                goreleaser release --clean --timeout=60m --skip=sign
+              fi

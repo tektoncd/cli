@@ -31,6 +31,22 @@ archives:
       format: zip
 checksum:
   name_template: 'checksums.txt'
+# Keyless signing of checksums.txt. The release task runs this stage only when
+# an ambient Sigstore OIDC token is mounted; until then it passes --skip=sign
+# so releases publish unsigned rather than hanging on cosign's interactive
+# login. See TODO(#3297) in tekton/release-pipeline.yaml.
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    output: true
+    # cosign v3 dropped --output-signature/--output-certificate; a single
+    # Sigstore bundle now carries both the signature and the certificate.
+    signature: "${artifact}.bundle"
+    args:
+      - "sign-blob"
+      - "--bundle=${signature}"
+      - "--yes"
+      - "${artifact}"
 snapshot:
   version_template: "{{ .Tag }}-next"
 changelog:
