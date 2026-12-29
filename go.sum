@@ -464,8 +464,8 @@ github.com/tektoncd/pipeline v1.19.0 h1:Ub+Hcf9at88+CZ8HPv6dMDnHEa4hMqSv7Z68ZJB0
 github.com/tektoncd/pipeline v1.19.0/go.mod h1:k5qBPdKuxAAP0XjdXrVENPvVLLCAkRfS2s+2ubJD4Pc=
 github.com/tektoncd/plumbing v0.0.0-20250430145243-3b7cd59879c1 h1:nv7BsOAZ1ifQX9Lw1hYFo1f7e62dTDyyVPJBuljgZKw=
 github.com/tektoncd/plumbing v0.0.0-20250430145243-3b7cd59879c1/go.mod h1:eDs4O8vTNkyKZ/+AEuo4nYDfpyn1AzbgIcQ1QMQaKJk=
-github.com/tektoncd/triggers v0.38.0 h1:VAe/Ni0KxCI3iqpfcKBGN04nk4Jo4nD7c94GsmKoUHE=
-github.com/tektoncd/triggers v0.38.0/go.mod h1:OfBRYiBSRBZNPxwWckf4T4ycz+mImCccs5ix55BwUJI=
+github.com/tektoncd/triggers v0.38.1 h1:EkQLLTwsuX5KTQwgK1PpbNpJXBZCuYAx999QFeTTw70=
+github.com/tektoncd/triggers v0.38.1/go.mod h1:XW77yKstvnEuq7J5xNPdrkQki0/pPZBRlb0UZWWWa0Q=
 github.com/theupdateframework/go-tuf v0.7.1 h1:Aog4aeC0kMpZno/N16uSGP0yrJHB4ZH1uGuiICj7fQU=
 github.com/theupdateframework/go-tuf v0.7.1/go.mod h1:qp61mIYjcpISwN32wWs+mxc5F3TrtVMzFe/yap5grY8=
 github.com/tidwall/gjson v1.14.2 h1:6BBkirS0rAHjumnjHF6qgy5d2YAJ1TLIaFE2lzfOLqo=
