@@ -58,6 +58,13 @@ func (r *Reader) readLivePipelineLogs(pr *v1.PipelineRun) (<-chan Log, <-chan er
 		taskIndex := 0
 
 		for trs := range trC {
+			if r.showMatrixParams && taskIndex == 0 && len(trs) > 0 {
+				// a run that has just been created may not have had its
+				// pipeline spec yet, now that it has TaskRuns it does
+				if latest, err := pipelinerunpkg.GetPipelineRun(pipelineRunGroupResource, r.clients, pr.Name, r.ns); err == nil {
+					r.matrixNames = matrixParamNames(latest)
+				}
+			}
 			wg.Add(len(trs))
 
 			for _, run := range trs {
@@ -111,6 +118,10 @@ func (r *Reader) readAvailablePipelineLogs(pr *v1.PipelineRun) (<-chan Log, <-ch
 	taskRuns = taskrunpkg.FilterByStatus(taskRuns, trsMap, r.failed)
 	if len(taskRuns) == 0 && r.failed {
 		return nil, nil, fmt.Errorf("no failed TaskRuns found in PipelineRun %s", r.run)
+	}
+
+	if r.showMatrixParams {
+		r.matrixNames = matrixParamNames(pr)
 	}
 
 	logC := make(chan Log)
@@ -202,7 +213,7 @@ func (r *Reader) pipeLogs(logC chan<- Log, errC chan<- error) {
 				tlogC = nil
 				continue
 			}
-			logC <- Log{Task: l.Task, TaskDisplayName: l.TaskDisplayName, Step: l.Step, Log: l.Log}
+			logC <- Log{Task: l.Task, TaskDisplayName: l.TaskDisplayName, MatrixParams: l.MatrixParams, Step: l.Step, Log: l.Log}
 
 		case e, ok := <-terrC:
 			if !ok {

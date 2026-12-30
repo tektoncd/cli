@@ -5182,6 +5182,10 @@ func TestPipelinerunLogs_matrix(t *testing.T) {
 		podName := trName + "-pod"
 		trs = append(trs, &v1.TaskRun{
 			ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: trName},
+			Spec: v1.TaskRunSpec{Params: v1.Params{
+				{Name: "version", Value: *v1.NewStructuredValues("1.2")},
+				{Name: "arch", Value: *v1.NewStructuredValues(arch)},
+			}},
 			Status: v1.TaskRunStatus{
 				Status: succeeded,
 				TaskRunStatusFields: v1.TaskRunStatusFields{
@@ -5220,6 +5224,10 @@ func TestPipelinerunLogs_matrix(t *testing.T) {
 					Name:        taskName,
 					DisplayName: "build $(params.arch)",
 					TaskRef:     &v1.TaskRef{Name: taskName},
+					Params:      v1.Params{{Name: "version", Value: *v1.NewStructuredValues("1.2")}},
+					Matrix: &v1.Matrix{Params: v1.Params{
+						{Name: "arch", Value: *v1.NewStructuredValues(combos[0], combos[1:]...)},
+					}},
 				}},
 			},
 		},
@@ -5230,7 +5238,7 @@ func TestPipelinerunLogs_matrix(t *testing.T) {
 	}}
 	fakeLogs := fake.Logs(tasks...)
 
-	run := func(t *testing.T, long bool, tasks ...string) (string, error) {
+	run := func(t *testing.T, setOpts func(*options.LogOptions), tasks ...string) (string, error) {
 		t.Helper()
 		cs, _ := test.SeedTestData(t, pipelinetest.Data{PipelineRuns: prs, TaskRuns: trs, Pods: pods, Namespaces: nsList})
 		cs.Pipeline.Resources = cb.APIResourceList("v1", []string{"task", "taskrun", "pipeline", "pipelinerun"})
@@ -5244,12 +5252,12 @@ func TestPipelinerunLogs_matrix(t *testing.T) {
 			t.Fatalf("unable to create dynamic client: %v", err)
 		}
 		lo := logOpts(prName, ns, cs, dc, fake.Streamer(fakeLogs), false, false, true, tasks...)
-		lo.Long = long
+		setOpts(lo)
 		return fetchLogs(lo)
 	}
 
 	t.Run("long uses each run's display name", func(t *testing.T) {
-		out, err := run(t, true)
+		out, err := run(t, func(lo *options.LogOptions) { lo.Long = true })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -5259,8 +5267,42 @@ func TestPipelinerunLogs_matrix(t *testing.T) {
 		test.AssertOutput(t, expected, out)
 	})
 
+	for _, tt := range []struct {
+		name    string
+		setOpts func(*options.LogOptions)
+		format  string
+	}{{
+		name:    "prefix is unchanged by default",
+		setOpts: func(*options.LogOptions) {},
+		format:  "[build : compile] building for %[1]s\n\n",
+	}, {
+		name:    "matrix params are in the prefix",
+		setOpts: func(lo *options.LogOptions) { lo.MatrixParams = true },
+		format:  "[build (arch=%[1]s) : compile] building for %[1]s\n\n",
+	}, {
+		name:    "matrix params follow the display name",
+		setOpts: func(lo *options.LogOptions) { lo.MatrixParams, lo.Long = true, true },
+		format:  "[build %[1]s (arch=%[1]s) : compile] building for %[1]s\n\n",
+	}, {
+		name:    "matrix params are not shown without a prefix",
+		setOpts: func(lo *options.LogOptions) { lo.MatrixParams, lo.Prefixing = true, false },
+		format:  "building for %[1]s\n\n",
+	}} {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := run(t, tt.setOpts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected := ""
+			for _, arch := range combos {
+				expected += fmt.Sprintf(tt.format, arch)
+			}
+			test.AssertOutput(t, expected, out)
+		})
+	}
+
 	t.Run("unknown task lists the matrix task once", func(t *testing.T) {
-		_, err := run(t, false, "nope")
+		_, err := run(t, func(*options.LogOptions) {}, "nope")
 		if err == nil || !strings.Contains(err.Error(), "available tasks are: [build]") {
 			t.Errorf("unexpected error: %v", err)
 		}
