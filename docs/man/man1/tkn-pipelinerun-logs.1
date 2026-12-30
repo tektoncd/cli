@@ -56,6 +56,10 @@ Show the logs of a PipelineRun
     show logs with task display name (display name and step name)
 
 .PP
+\fB\-\-matrix\-params\fP[=false]
+    show the matrix params of each TaskRun in the prefix of its log lines
+
+.PP
 \fB\-\-prefix\fP[=true]
     prefix each log line with the log source (task name and step name)
 
@@ -131,6 +135,18 @@ Show the logs of PipelineRun named 'microservice\-1' for failed Tasks and steps 
 
 .nf
 tkn pr logs microservice\-1 \-\-log\-failed \-n bar
+
+.fi
+.RE
+
+.PP
+Show the logs of PipelineRun named 'microservice\-1' with the params of each matrix combination from namespace 'bar':
+
+.PP
+.RS
+
+.nf
+tkn pr logs microservice\-1 \-\-matrix\-params \-n bar
 
 .fi
 .RE

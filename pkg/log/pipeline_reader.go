@@ -58,6 +58,13 @@ func (r *Reader) readLivePipelineLogs(pr *v1.PipelineRun) (<-chan Log, <-chan er
 		taskIndex := 0
 
 		for trs := range trC {
+			if r.showMatrixParams && taskIndex == 0 && len(trs) > 0 {
+				// a run that has just been created may not have had its
+				// pipeline spec yet, now that it has TaskRuns it does
+				if latest, err := pipelinerunpkg.GetPipelineRun(pipelineRunGroupResource, r.clients, pr.Name, r.ns); err == nil {
+					r.matrixNames = matrixParamNames(latest)
+				}
+			}
 			wg.Add(len(trs))
 
 			for _, run := range trs {
@@ -96,9 +103,14 @@ func (r *Reader) readAvailablePipelineLogs(pr *v1.PipelineRun) (<-chan Log, <-ch
 
 	taskRuns := taskrunpkg.Filter(ordered, r.tasks)
 	if len(taskRuns) == 0 && len(r.tasks) != 0 {
+		// a matrix task has one run per combination, list its name once
 		availTasks := []string{}
+		seen := map[string]bool{}
 		for _, o := range ordered {
-			availTasks = append(availTasks, o.Task)
+			if !seen[o.Task] {
+				seen[o.Task] = true
+				availTasks = append(availTasks, o.Task)
+			}
 		}
 		return nil, nil, fmt.Errorf("passed filtered tasks: %v is not available, available tasks are: %v", r.tasks, availTasks)
 	}
@@ -106,6 +118,10 @@ func (r *Reader) readAvailablePipelineLogs(pr *v1.PipelineRun) (<-chan Log, <-ch
 	taskRuns = taskrunpkg.FilterByStatus(taskRuns, trsMap, r.failed)
 	if len(taskRuns) == 0 && r.failed {
 		return nil, nil, fmt.Errorf("no failed TaskRuns found in PipelineRun %s", r.run)
+	}
+
+	if r.showMatrixParams {
+		r.matrixNames = matrixParamNames(pr)
 	}
 
 	logC := make(chan Log)
@@ -197,7 +213,7 @@ func (r *Reader) pipeLogs(logC chan<- Log, errC chan<- error) {
 				tlogC = nil
 				continue
 			}
-			logC <- Log{Task: l.Task, TaskDisplayName: l.TaskDisplayName, Step: l.Step, Log: l.Log}
+			logC <- Log{Task: l.Task, TaskDisplayName: l.TaskDisplayName, MatrixParams: l.MatrixParams, Step: l.Step, Log: l.Log}
 
 		case e, ok := <-terrC:
 			if !ok {
@@ -247,7 +263,21 @@ func (r *Reader) getOrderedTasks(pr *v1.PipelineRun) ([]taskrunpkg.Run, map[stri
 		return nil, nil, err
 	}
 
-	return taskrunpkg.SortTasksBySpecOrder(tasks, trsMap), trsMap, nil
+	ordered := taskrunpkg.SortTasksBySpecOrder(tasks, trsMap)
+	// The pipeline task's display name can use params, e.g. from a matrix. The
+	// child references carry it with the params filled in for each run.
+	displayNames := map[string]string{}
+	for _, ref := range pr.Status.ChildReferences {
+		if ref.DisplayName != "" {
+			displayNames[ref.Name] = ref.DisplayName
+		}
+	}
+	for i := range ordered {
+		if dn, ok := displayNames[ordered[i].Name]; ok {
+			ordered[i].DisplayName = dn
+		}
+	}
+	return ordered, trsMap, nil
 }
 
 func empty(status v1.PipelineRunStatus) bool {

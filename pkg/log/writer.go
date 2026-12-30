@@ -62,6 +62,9 @@ func (lw *Writer) Write(s *cli.Stream, logC <-chan Log, errC <-chan error) {
 			if lw.displayName && l.TaskDisplayName != "" {
 				l.Task = l.TaskDisplayName
 			}
+			if l.MatrixParams != "" {
+				l.Task = fmt.Sprintf("%s (%s)", l.Task, l.MatrixParams)
+			}
 
 			if lw.prefixing {
 				switch lw.logType {

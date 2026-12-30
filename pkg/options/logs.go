@@ -52,6 +52,7 @@ type LogOptions struct {
 	Timestamps      bool
 	Prefixing       bool
 	Long            bool
+	MatrixParams    bool
 	ExitWithPrError bool
 	Failed          bool
 	// ActivityTimeout is the amount of time to wait for some activity

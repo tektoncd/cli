@@ -29,6 +29,10 @@ Show the logs of PipelineRun named 'microservice-1' for all Tasks and steps (inc
 Show the logs of PipelineRun named 'microservice-1' for failed Tasks and steps only from namespace 'bar':
 
     tkn pr logs microservice-1 --log-failed -n bar
+
+Show the logs of PipelineRun named 'microservice-1' with the params of each matrix combination from namespace 'bar':
+
+    tkn pr logs microservice-1 --matrix-params -n bar
    
 
 ### Options
@@ -43,6 +47,7 @@ Show the logs of PipelineRun named 'microservice-1' for failed Tasks and steps o
       --limit int                     lists number of PipelineRuns (default 5)
       --log-failed                    show logs for failed tasks and steps only
       --long                          show logs with task display name (display name and step name)
+      --matrix-params                 show the matrix params of each TaskRun in the prefix of its log lines
       --prefix                        prefix each log line with the log source (task name and step name) (default true)
   -t, --task strings                  show logs for mentioned Tasks only
       --timestamps                    show logs with timestamp

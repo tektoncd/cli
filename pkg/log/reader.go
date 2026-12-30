@@ -42,6 +42,11 @@ type Reader struct {
 	number          int
 	activityTimeout time.Duration
 	retries         int
+	// showMatrixParams adds the matrix params of a TaskRun to its logs
+	showMatrixParams bool
+	// matrixNames has the names of the matrix params of each pipeline task
+	matrixNames  map[string][]string
+	matrixParams string
 }
 
 func NewReader(logType string, opts *options.LogOptions) (*Reader, error) {
@@ -69,19 +74,20 @@ func NewReader(logType string, opts *options.LogOptions) (*Reader, error) {
 	}
 
 	return &Reader{
-		run:             run,
-		ns:              opts.Params.Namespace(),
-		clients:         cs,
-		streamer:        streamer,
-		stream:          opts.Stream,
-		follow:          opts.Follow,
-		timestamps:      opts.Timestamps,
-		allSteps:        opts.AllSteps,
-		failed:          opts.Failed,
-		tasks:           opts.Tasks,
-		steps:           opts.Steps,
-		logType:         logType,
-		activityTimeout: at,
+		run:              run,
+		ns:               opts.Params.Namespace(),
+		clients:          cs,
+		streamer:         streamer,
+		stream:           opts.Stream,
+		follow:           opts.Follow,
+		timestamps:       opts.Timestamps,
+		allSteps:         opts.AllSteps,
+		failed:           opts.Failed,
+		tasks:            opts.Tasks,
+		steps:            opts.Steps,
+		logType:          logType,
+		activityTimeout:  at,
+		showMatrixParams: opts.MatrixParams,
 	}, nil
 }
 

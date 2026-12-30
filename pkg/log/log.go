@@ -31,6 +31,7 @@ type Log struct {
 	Pipeline        string
 	Task            string
 	TaskDisplayName string
+	MatrixParams    string
 	Step            string
 	Log             string
 }
